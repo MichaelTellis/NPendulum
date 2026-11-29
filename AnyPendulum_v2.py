@@ -163,6 +163,7 @@ if settings["pivot"] == "earthquake" and settings["earthquake"] == "real":
         stop("Earthquake file does not exist.")
 
 print_settings(settings)
+
 #--------- Get configuration -------------------
 N = settings["links"]
 
@@ -301,7 +302,7 @@ for method, solution in solutions.items():
             / (solution.t[-1] - solution.t[0])
         ))
 
-    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase = pendulum.solve(
+    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation = pendulum.solve(
         solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
@@ -343,15 +344,25 @@ for method, solution in solutions.items():
             fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
             dpi=80
         )
-        
-        # Save pendulum phase space animation as GIF
-        print(f"Saving {method} Phase Space GIF...", flush=True)
-        animation_phase.save(
-            method_folder / "pendulum_phase.gif",
-            writer="pillow",
-            fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
-            dpi=80
-        )
+
+        if PHASE:
+            # Save pendulum phase space animation as GIF
+            print(f"Saving {method} Phase Space GIF...", flush=True)
+            animation_phase.save(
+                method_folder / "pendulum_phase.gif",
+                writer="pillow",
+                fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
+                dpi=80
+            )
+
+            # Save pendulum phase space animation as GIF
+            print(f"Saving {method} Combined Pendulum & Phase Space GIF...", flush=True)
+            combined_animation.save(
+                method_folder / "combined_pendulum_phase.gif",
+                writer="pillow",
+                fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
+                dpi=80
+            )
 
         print(f"Finished {method} GIFs.", flush=True)
     if PLOT_SHOW:

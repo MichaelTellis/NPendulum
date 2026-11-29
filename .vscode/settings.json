@@ -1,0 +1,28 @@
+{
+    "files.exclude": {
+        "**/.git": true,
+        "**/.svn": true,
+        "**/.hg": true,
+        "**/.jj": true,
+        "**/.DS_Store": true,
+        "**/Thumbs.db": true,
+        "**/sample.aux": true,
+        "**/sample.log": true,
+        "**/sample.gz": true,
+        "**/sample.out": true,
+        "**/whiteBackground.aux": true,
+        "**/whiteBackground.log": true,
+        "**/whiteBackground.gz": true,
+        "**/whiteBackground.out": true,
+        "**/blueBackground.aux": true,
+        "**/blueBackground.log": true,
+        "**/blueBackground.gz": true,
+        "**/blueBackground.out": true,
+        "**/eulerLagrangeSimple.aux": true,
+        "**/eulerLagrangeSimple.log": true,
+        "**/eulerLagrangeSimple.gz": true,
+        "**/eulerLagrangeSimple.out": true
+    },
+    "python-envs.defaultEnvManager": "ms-python.python:conda",
+    "python-envs.defaultPackageManager": "ms-python.python:conda"
+}

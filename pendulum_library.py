@@ -519,12 +519,14 @@ def solve(
     if PHASE:
         fig_phase, ax_phase = plt.subplots(figsize=(8, 8))
 
-        ax_phase.set_aspect(0.5)
+        ax_phase.set_aspect(.25)
         ax_phase.grid(True)
 
         ax_phase.set(
             xlabel='Angle',
+            xlim=(1.2*theta.min(), 1.2*theta.max()),
             ylabel='Angular Velocity (m/s)',
+            ylim=(1.2*omega.min(), 1.2*omega.max()),
             title='Phase Space for Pendulum'
         )
         phase_paths = [None]*N
@@ -538,9 +540,6 @@ def solve(
             ncol=3,
             fontsize='x-small'
         )
-        print(phase_points)
-        ax_phase.set_xlim(min(phase_points),max(phase_points))
-        ax_phase.set_ylim(min(phase_paths),max(phase_paths))
 
         def update_phase(f):
             for k, line in enumerate(phase_paths):
@@ -559,7 +558,7 @@ def solve(
             interval=1000 * max(1, round(FRAMERATE / GIF_FRAMERATE)) / FRAMERATE / PLAY_BACK,
             repeat=False
         )
-        
+
         fig_phase._animation = animation_phase
 
     # ------------------- Animation -------------------
@@ -658,7 +657,140 @@ def solve(
     )
 
     fig._animation = animation
-    
+
+    # ----- Plot for Phase space and pendulum movement
+    if PHASE:
+        fig_combined, (ax_phase_combined, ax_pendulum_combined) = plt.subplots(
+            1, 2, figsize=(14, 7)
+        )
+
+        # Copy phase-space plot settings
+        ax_phase_combined.set(
+            xlabel="Angle (rad)",
+            ylabel="Angular Velocity (rad/s)",
+            title="Phase Space",
+            xlim=ax_phase.get_xlim(),
+            ylim=ax_phase.get_ylim()
+        )
+        ax_phase_combined.grid(True)
+
+        combined_phase_paths = []
+        combined_phase_points = []
+
+        for k in range(N):
+            line, = ax_phase_combined.plot(
+                [], [], alpha=0.5, label=f"Pendulum {k+1}"
+            )
+            point, = ax_phase_combined.plot(
+                [], [], "o", color=line.get_color()
+            )
+
+            combined_phase_paths.append(line)
+            combined_phase_points.append(point)
+
+        ax_phase_combined.legend()
+
+        # Copy pendulum plot settings
+        ax_pendulum_combined.set(
+            xlabel="x (m)",
+            ylabel="y (m)",
+            title="Multi-Link Pendulum"
+        )
+
+        ax_pendulum_combined.set_aspect("equal")
+        ax_pendulum_combined.grid(True)
+
+        ax_pendulum_combined.set_xlim(ax.get_xlim())
+        ax_pendulum_combined.set_ylim(ax.get_ylim())
+
+        combined_rods, = ax_pendulum_combined.plot(
+            [], [], "o-", color="black", lw=2, ms=4
+        )
+
+        combined_cms = ax_pendulum_combined.scatter(
+            [], [], s=65, color="tab:red"
+        )
+
+        combined_pivot, = ax_pendulum_combined.plot(
+            [], [], "ko", ms=8
+        )
+
+        combined_trace, = ax_pendulum_combined.plot(
+            [], [], color="tab:red", alpha=0.35
+        )
+
+        combined_clock = ax_pendulum_combined.text(
+            0.02, 0.95, "",
+            transform=ax_pendulum_combined.transAxes
+        )
+
+        def update_combined(f):
+            # Phase space
+            for k in range(N):
+                combined_phase_paths[k].set_data(
+                    theta[k, :f+1], omega[k, :f+1]
+                )
+                combined_phase_points[k].set_data(
+                    [theta[k, f]], [omega[k, f]]
+                )
+
+            # Pendulum
+            combined_rods.set_data(
+                joints[:, 0, f], joints[:, 1, f]
+            )
+
+            combined_cms.set_offsets(centers[:, :, f])
+
+            combined_pivot.set_data([xp[f]], [yp[f]])
+
+            combined_clock.set_text(f"t = {sol.t[f]:.2f} s")
+
+            if TRACE_PATH:
+                combined_trace.set_data(
+                    centers[-1, 0, :f+1],
+                    centers[-1, 1, :f+1]
+                )
+
+            if FOLLOW_PIVOT:
+                ax_pendulum_combined.set_xlim(
+                    xp[f] - margin, xp[f] + margin
+                )
+                ax_pendulum_combined.set_ylim(
+                    yp[f] - margin, yp[f] + margin
+                )
+
+            return (
+                *combined_phase_paths,
+                *combined_phase_points,
+                combined_rods,
+                combined_cms,
+                combined_pivot,
+                combined_trace,
+                combined_clock
+            )
+
+        combined_animation = FuncAnimation(
+            fig_combined,
+            update_combined,
+            frames=range(
+                0, frames,
+                max(1, round(FRAMERATE / GIF_FRAMERATE))
+            ),
+            init_func=lambda: update_combined(0),
+            blit=False,
+            interval=1000 * max(
+                1, round(FRAMERATE / GIF_FRAMERATE)
+            ) / FRAMERATE / PLAY_BACK,
+            repeat=False
+        )
+
+        fig_combined._animation = combined_animation
+        fig_combined.tight_layout()
+
+    else:
+        fig_combined = None
+        combined_animation = None
+
     # ----- Plot for x_movement over time - goal of minimizing for earthquake
 
     x_bottom = centers[-1, 0, :]
@@ -689,19 +821,31 @@ def solve(
     ])
 
     bottom_angular_acceleration = angular_acceleration[:, -1]
+    max_bottom_angular_acceleration = max(bottom_angular_acceleration)
+    print(f"Maximum angular acceleration: {max_bottom_angular_acceleration}")
 
     fig_angular_x, angular_x = plt.subplots(figsize=(9, 4))
     angular_x.plot(sol.t, bottom_angular_acceleration)
     angular_x.set(
         xlabel="Time (s)",
-        ylabel="Angular Velocity (rad/s)",
+        ylabel="Angular Acceleration (rad/s^2)",
         title="Bottom Link Angular Acceleration"
     )
     angular_x.grid(True)
     fig_angular_x.tight_layout()
 
-    return fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase
-
+    return (
+        fig,
+        fig_angles,
+        fig_energy,
+        fig_x,
+        fig_angular_x,
+        animation,
+        fig_phase if PHASE else None,
+        animation_phase if PHASE else None,
+        fig_combined,
+        combined_animation
+    )
 
 def solver_accuracy(methods, angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER):
     cmap = load_cmap("Sunset", keep_first_n=len(methods))

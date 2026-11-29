@@ -1,0 +1,61 @@
+\documentclass[border=2mm, varwidth]{standalone}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{angles, quotes, calc, patterns}
+
+\begin{document}
+
+    \begin{center}
+        \begin{tikzpicture}[scale=1] % Increased overall scale from 1 to 1.5
+            % Coordinates & Parameters
+            \coordinate (O) at (0,0);      % Pivot point
+            \def\angleOne{-65}             % Angle of 1st pendulum from vertical
+            \def\angleTwo{-35}             % Angle of 2nd pendulum from vertical
+            \def\lenOne{2.2}               % Increased length of 1st string
+            \def\lenTwo{2.6}               % Increased length of 2nd string
+
+            % Calculate exact bob positions using polar coordinates
+            \coordinate (P1) at (\angleOne:\lenOne);
+            \coordinate (P2) at ($(P1) + (\angleTwo:\lenTwo)$);
+
+            % Ceiling / Support structure
+            \filldraw[pattern=north east lines] (-1.2,0) rectangle (1.2,0.25);
+            \draw[thick] (-1.2,0) -- (1.2,0);
+
+            % Reference equilibrium lines (dashed)
+            \draw[dashed, gray] (O) -- (0,-\lenOne);
+            \draw[dashed, gray] (P1) -- ($(P1) + (0,-\lenTwo)$);
+
+            % Pendulum Strings
+            \draw[very thick] (O) -- (P1);
+            \draw[very thick] (P1) -- (P2);
+
+            % Mass Bobs
+            \filldraw[black] (P1) circle (0.18cm) node[above left=4pt] {$m_1$};
+            \filldraw[black] (P2) circle (0.18cm) node[below right=4pt] {$m_2$};
+
+            % Angle arcs (theta_1 and theta_2) with white padding to prevent overlapping
+            \draw[->, thin] (0,-1.4) arc[start angle=-90, end angle=\angleOne, radius=1.4cm];
+            \node[fill=white, inner sep=1pt] at (-0.4,-1.6) {$\theta_1$};
+
+            \draw[->, thin] ($(P1) + (0,-1.2)$) arc[start angle=-90, end angle=\angleTwo, radius=1.2cm];
+            \node[fill=white, inner sep=1pt] at ($(P1) + (-0.35,-1.4)$) {$\theta_2$};
+
+            % --- FORCE VECTORS FOR BOB 1 ---
+            % Gravity m1*g
+            \draw[-stealth, red, very thick] (P1) -- ++(0,-1.5) node[below] {$m_1\vec{g}$};
+            % Tension T1 (Pulling toward pivot O)
+            \draw[-stealth, blue, very thick] (P1) -- ($(P1)!0.35!(O)$) node[midway, left=4pt, fill=white, inner sep=1pt] {$\vec{T}_1$};
+            % Tension T2_reaction (Pulling toward bob P2)
+            \draw[-stealth, purple, very thick] (P1) -- ($(P1)!0.4!(P2)$) node[midway, right=4pt, fill=white, inner sep=1pt] {$\vec{T}_2'$};
+
+            % --- FORCE VECTORS FOR BOB 2 ---
+            % Gravity m2*g
+            \draw[-stealth, red, very thick] (P2) -- ++(0,-1.5) node[below] {$m_2\vec{g}$};
+            % Tension T2 (Pulling toward bob P1)
+            \draw[-stealth, blue, very thick] (P2) -- ($(P2)!0.45!(P1)$) node[midway, left=4pt, fill=white, inner sep=1pt] {$\vec{T}_2$};
+
+        \end{tikzpicture}
+    \end{center}
+\end{document}
