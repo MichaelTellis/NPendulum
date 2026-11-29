@@ -31,6 +31,7 @@ DEFAULTS = {
     "links": (4, "Number of pendulum links"),
     "masses": ([1.0], "Mass of each link"),
     "lengths": ([1.0], "Length of each link"),
+    "vertical": (True, "Initialize each link with its center of mass vertically below its pivot"),
     "physical": (False, "Whether to use physical pendulum model"),
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
     "b_cm": ([0.5], "with physical=true: downward offset of center of mass"),
@@ -175,6 +176,7 @@ initial_omegas = settings["omegas"]
 
 ORDER =settings["order"]
 PHYSICAL_PENDULUM = settings["physical"]
+INITIALLY_VERTICAL = settings["vertical"]
 
 # Reset for if not physical but point masses
 if PHYSICAL_PENDULUM:
@@ -187,6 +189,8 @@ else:
     a_cm = np.zeros(N)
     b_cm = lengths
 
+if INITIALLY_VERTICAL:
+    initial_thetas = -np.arctan2(a_cm, b_cm)
 
 USE_EARTHQUAKE = settings["pivot"] == "earthquake"
 USE_OTHER_ACCELERATION = settings["pivot"] == "other"
@@ -302,7 +306,7 @@ for method, solution in solutions.items():
             / (solution.t[-1] - solution.t[0])
         ))
 
-    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation = pendulum.solve(
+    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration = pendulum.solve(
         solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
@@ -369,7 +373,6 @@ for method, solution in solutions.items():
         plt.show()
 
     plt.close('all')
-
 
 # ------------------- Solver Accuracy Comparison -------------------
 if RUN_ALL: pendulum.solver_accuracy(settings["methods"], angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER)

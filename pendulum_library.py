@@ -844,7 +844,8 @@ def solve(
         fig_phase if PHASE else None,
         animation_phase if PHASE else None,
         fig_combined,
-        combined_animation
+        combined_animation,
+        max_bottom_angular_acceleration
     )
 
 def solver_accuracy(methods, angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER):
