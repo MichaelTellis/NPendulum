@@ -560,6 +560,7 @@ def solve(
         )
 
         fig_phase._animation = animation_phase
+        plt.show()
 
     # ------------------- Animation -------------------
     
