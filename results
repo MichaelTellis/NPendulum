@@ -1,0 +1,42 @@
+[
+    {
+        "Tolerance": 0.0001,
+        "Max Error": 1.5587942290434586e+16,
+        "RMS Error": 1.238574592552023e+16,
+        "Final Error": -1.5587942290434586e+16,
+        "Function Evaluations": 3809,
+        "Execution Time (s)": 0.2844126659911126
+    },
+    {
+        "Tolerance": 1e-06,
+        "Max Error": 1.5588390765780844e+16,
+        "RMS Error": 1.2385776407689602e+16,
+        "Final Error": -1.5588390765780844e+16,
+        "Function Evaluations": 5931,
+        "Execution Time (s)": 0.4426243749912828
+    },
+    {
+        "Tolerance": 1e-08,
+        "Max Error": 1.5588383200367918e+16,
+        "RMS Error": 1.238576552638638e+16,
+        "Final Error": -1.5588383200367918e+16,
+        "Function Evaluations": 9002,
+        "Execution Time (s)": 0.6699942920240574
+    },
+    {
+        "Tolerance": 1e-10,
+        "Max Error": 1.5588383183543334e+16,
+        "RMS Error": 1.2385765474086616e+16,
+        "Final Error": -1.5588383183543334e+16,
+        "Function Evaluations": 12777,
+        "Execution Time (s)": 0.9448387089651078
+    },
+    {
+        "Tolerance": 1e-12,
+        "Max Error": 1.5588383183761704e+16,
+        "RMS Error": 1.2385765473977664e+16,
+        "Final Error": -1.5588383183761704e+16,
+        "Function Evaluations": 81138,
+        "Execution Time (s)": 6.025386833003722
+    }
+]
