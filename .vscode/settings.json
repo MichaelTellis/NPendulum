@@ -1,4 +1,24 @@
 {
     "python-envs.defaultEnvManager": "ms-python.python:conda",
-    "python-envs.defaultPackageManager": "ms-python.python:conda"
+    "python-envs.defaultPackageManager": "ms-python.python:conda",
+    "files.exclude": {
+        "**/.git": true,
+        "**/.svn": true,
+        "**/.hg": true,
+        "**/.jj": true,
+        "**/.DS_Store": true,
+        "**/Thumbs.db": true,
+        "**/onePhysical.aux": true,
+        "**/onePhysical.log": true,
+        "**/onePhysical.gz": true,
+        "**/onePhysical.out": true,
+        "**/simplified_onePhysical.aux": true,
+        "**/simplified_onePhysical.log": true,
+        "**/simplified_onePhysical.gz": true,
+        "**/simplified_onePhysical.out": true,
+        "**/onePendulum.aux": true,
+        "**/onePendulum.log": true,
+        "**/onePendulum.gz": true,
+        "**/onePendulum.out": true
+    }
 }

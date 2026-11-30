@@ -3,9 +3,7 @@ import subprocess
 import sys
 import numpy as np
 
-bobs = [1,2,4,8][::-1]
-a_cms = [-.6,-.4,-.2,-.1,0,.1,.2,.4,.6]
-dampings = [0,.2,.4,.6,.8,1]
+bobs = list(range(1,20))
 
 output_folder = "pendulum_output"
 
@@ -16,13 +14,12 @@ base_command = [
     "methods=DOP853",
     "pivot=earthquake",
     "plot_show=False",
-    'physical=True',
-    "b_cm=1",
+    'physical=False',
     f"output={output_folder}",
 ]
 
 # 1. Run simulations
-for a_cm in a_cms:
-  cmd = base_command + [f"a_cm={a_cm}"]
-  print(f"Running bob={a_cm}...")
+for bob in bobs:
+  cmd = base_command + [f"links={bob}"]
+  print(f"Running bob={bob}...")
   subprocess.run(cmd, check=True)

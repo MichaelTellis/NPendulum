@@ -1,0 +1,54 @@
+\documentclass[border=2mm, varwidth=45cm]{standalone}
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+\definecolor{custombg}{HTML}{2B3348}
+\pagecolor{custombg}
+\color{white}
+
+\begin{document}
+    \[
+    l_{ni} = \begin{cases}
+        l_i & \text{if } i < n \\
+        R_n & \text{if } i =n \\
+        0 & \text{if } i>n
+    \end{cases}
+    \]
+    \[
+    \theta_{ni} = \begin{cases}
+        \theta_i & \text{if } i < n \\
+        \theta_n+\phi_n & \text{if } i =n \\
+        0 & \text{if } i>n
+    \end{cases}
+    \]
+
+    \begin{align}
+        &\begin{pmatrix}
+            x_{n,cm} \\
+            y_{n,cm}
+        \end{pmatrix}=
+        \begin{pmatrix}
+            \displaystyle\sum_{i=1}^{n} l_{ni}\sin(\theta_{ni})
+            \\
+            \displaystyle\sum_{i=1}^{n} -l_{ni}\cos(\theta_{ni})
+        \end{pmatrix}+
+        \begin{pmatrix}
+            x_p\\
+            y_p
+        \end{pmatrix} \nonumber
+        \\
+        &\begin{pmatrix}
+            \dot x_{n,cm} \\
+            \dot y_{n,cm}
+        \end{pmatrix}=
+        \begin{pmatrix}
+            \displaystyle\sum_{i=1}^{n} l_{ni}\dot\theta_{ni}\cos(\theta_{ni})
+            \\
+            \displaystyle\sum_{i=1}^{n} l_{ni}\dot\theta_{ni}\sin(\theta_{ni})
+        \end{pmatrix}+
+        \begin{pmatrix}
+            \dot x_p\\
+            \dot y_p
+        \end{pmatrix} \nonumber
+    \end{align}
+\end{document}

@@ -1,0 +1,24 @@
+\documentclass[border=2mm, varwidth=45cm]{standalone}
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+\definecolor{custombg}{HTML}{2B3348}
+\pagecolor{custombg}
+\color{white}
+
+\begin{document}
+\begin{align*}
+\begin{pmatrix} x_{n,\mathrm{cm}} \\ y_{n,\mathrm{cm}} \end{pmatrix}
+&= \begin{pmatrix}
+\displaystyle\sum_{i=1}^{n-1} l_i\sin(\theta_i) + \sqrt{x_{n,\mathrm{cm}}^2+y_{n,\mathrm{cm}}^2}\,\sin\!\left(\theta_n+\arctan\!\left(\frac{x_{n,\mathrm{cm}}}{y_{n,\mathrm{cm}}}\right)\right) \\[10pt]
+\displaystyle\sum_{i=1}^{n-1} -l_i\cos(\theta_i) - \sqrt{x_{n,\mathrm{cm}}^2+y_{n,\mathrm{cm}}^2}\,\cos\!\left(\theta_n+\arctan\!\left(\frac{x_{n,\mathrm{cm}}}{y_{n,\mathrm{cm}}}\right)\right)
+\end{pmatrix}
++ \begin{pmatrix} x_p \\ y_p \end{pmatrix} \\[14pt]
+\begin{pmatrix} \dot{x}_{n,\mathrm{cm}} \\ \dot{y}_{n,\mathrm{cm}} \end{pmatrix}
+&= \begin{pmatrix}
+\displaystyle\sum_{i=1}^{n-1} l_i\cos(\theta_i) + R_n\cos(\theta_n+\phi_n) \\[10pt]
+\displaystyle\sum_{i=1}^{n-1} l_i\sin(\theta_i) + R_n\sin(\theta_n+\phi_n)
+\end{pmatrix}
++ \begin{pmatrix} \dot{x}_p \\ \dot{y}_p \end{pmatrix}
+\end{align*}
+\end{document}
