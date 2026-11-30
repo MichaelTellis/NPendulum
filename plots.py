@@ -1,4 +1,6 @@
 from matplotlib import pyplot as plt
+from matplotlib.ticker import MaxNLocator
+import numpy as np
 
 # 1. Global Styling
 plt.rcParams.update({
@@ -10,8 +12,8 @@ plt.rcParams.update({
 # 2. Organize Data
 datasets = [
     {
-        "x": [.25, .5, 1, 2, 4, 8, 16][::-1],
-        "y": [0.01291654106, 0.04741897404, 0.1262004549, 0.323944844, 0.8702197973, 1.498582241, 2.649387379],
+        "x": np.array([.25, .5, 1, 2, 4, 8, 16][::-1]),
+        "y": np.array([0.01291654106, 0.04741897404, 0.1262004549, 0.323944844, 0.8702197973, 1.498582241, 2.649387379]) * np.array([.25, .5, 1, 2, 4, 8, 16][::-1]),
         "xlabel": "Bob Length",
         "title": "Bob Length",
     },
@@ -22,7 +24,7 @@ datasets = [
         "title": "Bob Mass",
     },
     {
-        "x": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+        "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
         "y": [1.712763193,
             0.8702197973,
             0.8694297096,
@@ -31,7 +33,12 @@ datasets = [
             0.9559091168,
             0.9842933517,
             1.010550902,
-            1.0355977637598488],
+            1.0355977637598488,
+            1.057781338546449,
+            1.0790660805176426,
+            1.0979840669553287,
+            1.3054398308815127,
+            1.3905175463062314],
         "xlabel": "Bob Count",
         "title": "Bob Count",
     },
@@ -94,4 +101,5 @@ for ax, data in zip(axes.flat, datasets):
     ax.tick_params(colors="#475569", labelsize=8.5)
     ax.margins(x=0.08, y=0.12)
 
+fig.savefig('comparator.png')
 plt.show()
