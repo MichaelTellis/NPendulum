@@ -11,6 +11,7 @@ For example, to simulate a 2-link pendulum with starting angle of 90 degrees for
 Run  python AnyPendulum_v2.py help  to see every setting.
 '''
 import math
+import csv
 import time
 import numpy as np
 from scipy.integrate import solve_ivp, cumulative_trapezoid
@@ -310,7 +311,7 @@ for method, solution in solutions.items():
             / (solution.t[-1] - solution.t[0])
         ))
 
-    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration = pendulum.solve(
+    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration, max_resid_error = pendulum.solve(
         solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
@@ -320,6 +321,17 @@ for method, solution in solutions.items():
         FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
         errors, motion_args, PGA, SEED
     )
+
+    with open(OUTPUT_FOLDER / "results.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow([
+            "max_horizontal_acceleration",
+            "max_resid_error"
+        ])
+        writer.writerow([
+            max_bottom_angular_acceleration,
+            max_resid_error
+        ])
 
     if SAVE_IMAGES:
         # Save all static plots

@@ -442,7 +442,8 @@ def solve(
     )
     
     residual = E[:, 2] - E[0, 2] - work
-    
+    max_resid_error = np.max(np.abs(residual))
+
     energy_scale = max(
         np.max(np.abs(E[:, 0])),
         np.max(np.abs(E[:, 1])),
@@ -847,7 +848,8 @@ def solve(
         animation_phase if PHASE else None,
         fig_combined,
         combined_animation,
-        max_bottom_angular_acceleration
+        max_bottom_angular_acceleration,
+        max_resid_error
     )
 
 def solver_accuracy(methods, angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER):

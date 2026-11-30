@@ -24,7 +24,7 @@ datasets = [
         "title": "Bob Mass",
     },
     {
-        "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
         "y": [1.712763193,
             0.8702197973,
             0.8694297096,
@@ -38,7 +38,10 @@ datasets = [
             1.0790660805176426,
             1.0979840669553287,
             1.3054398308815127,
-            1.3905175463062314],
+            1.3905175463062314,
+            1.1991765581099818,
+            1.1664517998471235,
+            1.1808534505599015],
         "xlabel": "Bob Count",
         "title": "Bob Count",
     },
@@ -66,7 +69,7 @@ datasets = [
 # 3. Create Figure
 fig, axes = plt.subplots(2, 3, figsize=(13, 7), dpi=150, constrained_layout=True)
 fig.suptitle(
-    r"Maximum Angular Acceleration ($\alpha$) Sensitivity Analysis",
+    r"Maximum Acceleration ($\alpha$) Sensitivity Analysis",
     fontsize=15,
     fontweight="bold",
     color="#0F172A",
@@ -92,7 +95,7 @@ for ax, data in zip(axes.flat, datasets):
 
     ax.set_title(data["title"], fontsize=11.5, fontweight="semibold", color="#1E293B", pad=10)
     ax.set_xlabel(data["xlabel"], fontsize=9.5, color="#475569", labelpad=6)
-    ax.set_ylabel(r"$\alpha$ ($\mathrm{rad/s^2}$)", fontsize=9.5, color="#475569")
+    ax.set_ylabel(r"$\alpha \cdot bob length$ ($\mathrm{m rad/s^2}$)", fontsize=9.5, color="#475569")
 
     # Styling & Grid
     ax.grid(True, linestyle="--", linewidth=0.6, color="#E2E8F0", zorder=0)
