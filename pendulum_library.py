@@ -73,17 +73,17 @@ def trig(theta, order=None):
 from functools import lru_cache
 
 @lru_cache(maxsize=16)
-def earthquake_data(real_earthquake, earthquake_specific):
+def earthquake_data(real_earthquake, earthquake_specific, pga_g=0.3, seed=0):
     if real_earthquake:
         EQ_t, EQ_a = load_real_quake(earthquake_specific)
     else:
-        EQ_t, EQ_a = simulate_earthquake()
+        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
 
     return np.asarray(EQ_t), np.asarray(EQ_a)
 
 
-def earthquake(t, real_earthquake=True, earthquake_specific: Path = None):
-    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific)
+def earthquake(t, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific, pga_g, seed)
 
     t = np.asarray(t, dtype=float)
     ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
@@ -96,17 +96,17 @@ def other_acceleration(t):
     return -t, np.zeros_like(t, dtype=float)
 
 
-def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None):
-    return earthquake(t, real_earthquake, earthquake_specific) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
+def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+    return earthquake(t, real_earthquake, earthquake_specific, pga_g, seed) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
 
 
-def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None):
+def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     t = np.asarray(t, dtype=float)
 
     if t.ndim != 1 or len(t) < 2 or np.any(np.diff(t) <= 0):
         raise ValueError("t must be a strictly increasing array.")
 
-    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     ax = np.broadcast_to(ax, t.shape)
     ay = np.broadcast_to(ay, t.shape)
@@ -212,11 +212,11 @@ def d_theta_2_matrix(masses, lengths, a_cm, b_cm, thetas, order):
 
     return matrix
 
-def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None):
+def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     N = len(masses)
     vector = np.zeros(N)
 
-    ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     for k in range(N):
         for n in range(k, N):
@@ -247,7 +247,7 @@ def applied_torques(N, t, theta, omega):
 def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER, G, USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         real_earthquake, earthquake_specific,
-        USE_DAMPING, DAMPING):
+        USE_DAMPING, DAMPING, pga_g=0.3, seed=0):
     thetas = state[0::2]
     theta_dots = state[1::2]
 
@@ -266,7 +266,8 @@ def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER, t, g=G,
         use_earthquake=USE_EARTHQUAKE,
         use_other_acceleration=USE_OTHER_ACCELERATION,
-        real_earthquake=real_earthquake, earthquake_specific=earthquake_specific
+        real_earthquake=real_earthquake, earthquake_specific=earthquake_specific,
+        pga_g=pga_g, seed=seed
     )
 
     F = applied_torques(len(masses), t, thetas, theta_dots).copy()
@@ -329,11 +330,11 @@ def relative_energy(state, masses, I_cm, lengths, a_cm, b_cm, G):
 
 def power_balance(t, state, masses, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING,
-        real_earthquake = True, earthquake_specific: Path = None):
+        real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     thetas = state[0::2]
     theta_dots = state[1::2]
 
-    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     R = np.hypot(a_cm, b_cm)
     phi = np.arctan2(a_cm, b_cm)
@@ -378,16 +379,16 @@ def solve(
     G, ORDER,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION, real_earthquake, earthquake_specific,
     USE_DAMPING, DAMPING,
-    FOLLOW_PIVOT, TRACE_PATH,
+    FOLLOW_PIVOT, TRACE_PATH, PHASE,
     FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
-    errors, motion_args = None):
+    errors, motion_args = None, pga_g=0.3, seed=0):
     
     N = len(masses)
     # ------------------- Pivot and Link Positions -------------------
     xp, yp = pivot_trajectory(
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, sol.t,
         real_earthquake=real_earthquake,
-        earthquake_specific=earthquake_specific
+        earthquake_specific=earthquake_specific, pga_g=pga_g, seed=seed
     )    
     
     theta = sol.y[0::2]
@@ -432,7 +433,7 @@ def solve(
     
     power = np.array([
         power_balance(sol.t[f], sol.y[:, f], masses, lengths, a_cm, b_cm,
-        USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific)
+        USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific, pga_g, seed)
         for f in range(frames)
     ])
     
@@ -514,11 +515,58 @@ def solve(
             "exact Lagrangian energy identities."
         )
     
-    
+    # ------------------ Phase Space ------------------
+
+    if PHASE:
+        fig_phase, ax_phase = plt.subplots(figsize=(8, 8))
+
+        ax_phase.set_aspect(.25)
+        ax_phase.grid(True)
+
+        ax_phase.set(
+            xlabel='Angle',
+            xlim=(1.2*theta.min(), 1.2*theta.max()),
+            ylabel='Angular Velocity (m/s)',
+            ylim=(1.2*omega.min(), 1.2*omega.max()),
+            title='Phase Space for Pendulum'
+        )
+        phase_paths = [None]*N
+        phase_points = [None]*N
+        for k in range(N):
+            phase_paths[k]  = ax_phase.plot([], [], alpha=0.5, label=f'Pendulum {k+1}')[0]
+            phase_points[k] = ax_phase.plot([], [], marker='o', markerfacecolor='r', color='k')[0]
+        
+        ax_phase.legend(loc='upper center',
+            bbox_to_anchor=(0.5, -0.15),
+            ncol=3,
+            fontsize='x-small'
+        )
+
+        def update_phase(f):
+            for k, line in enumerate(phase_paths):
+                line.set_data(theta[k, :f], omega[k, :f])
+            for k, line in enumerate(phase_points):
+                line.set_data([theta[k, f]], [omega[k, f]])
+
+            return *phase_paths, *phase_points,
+
+
+        animation_phase = FuncAnimation(
+            fig_phase,
+            update_phase,
+            frames=range(0, frames, max(1, round(FRAMERATE / GIF_FRAMERATE))),
+            blit=True,
+            interval=1000 * max(1, round(FRAMERATE / GIF_FRAMERATE)) / FRAMERATE / PLAY_BACK,
+            repeat=False
+        )
+
+        fig_phase._animation = animation_phase
+        plt.show()
+
     # ------------------- Animation -------------------
     
     fig, ax = plt.subplots(figsize=(8, 8))
-    
+    ax.set_facecolor("#ffffff")                  # Inner plot background
     ax.set_aspect("equal", adjustable="box")
     ax.grid(True)
     
@@ -611,7 +659,140 @@ def solve(
     )
 
     fig._animation = animation
-    
+
+    # ----- Plot for Phase space and pendulum movement
+    if PHASE:
+        fig_combined, (ax_phase_combined, ax_pendulum_combined) = plt.subplots(
+            1, 2, figsize=(14, 7)
+        )
+
+        # Copy phase-space plot settings
+        ax_phase_combined.set(
+            xlabel="Angle (rad)",
+            ylabel="Angular Velocity (rad/s)",
+            title="Phase Space",
+            xlim=ax_phase.get_xlim(),
+            ylim=ax_phase.get_ylim()
+        )
+        ax_phase_combined.grid(True)
+
+        combined_phase_paths = []
+        combined_phase_points = []
+
+        for k in range(N):
+            line, = ax_phase_combined.plot(
+                [], [], alpha=0.5, label=f"Pendulum {k+1}"
+            )
+            point, = ax_phase_combined.plot(
+                [], [], "o", color=line.get_color()
+            )
+
+            combined_phase_paths.append(line)
+            combined_phase_points.append(point)
+
+        ax_phase_combined.legend()
+
+        # Copy pendulum plot settings
+        ax_pendulum_combined.set(
+            xlabel="x (m)",
+            ylabel="y (m)",
+            title="Multi-Link Pendulum"
+        )
+
+        ax_pendulum_combined.set_aspect("equal")
+        ax_pendulum_combined.grid(True)
+
+        ax_pendulum_combined.set_xlim(ax.get_xlim())
+        ax_pendulum_combined.set_ylim(ax.get_ylim())
+
+        combined_rods, = ax_pendulum_combined.plot(
+            [], [], "o-", color="black", lw=2, ms=4
+        )
+
+        combined_cms = ax_pendulum_combined.scatter(
+            [], [], s=65, color="tab:red"
+        )
+
+        combined_pivot, = ax_pendulum_combined.plot(
+            [], [], "ko", ms=8
+        )
+
+        combined_trace, = ax_pendulum_combined.plot(
+            [], [], color="tab:red", alpha=0.35
+        )
+
+        combined_clock = ax_pendulum_combined.text(
+            0.02, 0.95, "",
+            transform=ax_pendulum_combined.transAxes
+        )
+
+        def update_combined(f):
+            # Phase space
+            for k in range(N):
+                combined_phase_paths[k].set_data(
+                    theta[k, :f+1], omega[k, :f+1]
+                )
+                combined_phase_points[k].set_data(
+                    [theta[k, f]], [omega[k, f]]
+                )
+
+            # Pendulum
+            combined_rods.set_data(
+                joints[:, 0, f], joints[:, 1, f]
+            )
+
+            combined_cms.set_offsets(centers[:, :, f])
+
+            combined_pivot.set_data([xp[f]], [yp[f]])
+
+            combined_clock.set_text(f"t = {sol.t[f]:.2f} s")
+
+            if TRACE_PATH:
+                combined_trace.set_data(
+                    centers[-1, 0, :f+1],
+                    centers[-1, 1, :f+1]
+                )
+
+            if FOLLOW_PIVOT:
+                ax_pendulum_combined.set_xlim(
+                    xp[f] - margin, xp[f] + margin
+                )
+                ax_pendulum_combined.set_ylim(
+                    yp[f] - margin, yp[f] + margin
+                )
+
+            return (
+                *combined_phase_paths,
+                *combined_phase_points,
+                combined_rods,
+                combined_cms,
+                combined_pivot,
+                combined_trace,
+                combined_clock
+            )
+
+        combined_animation = FuncAnimation(
+            fig_combined,
+            update_combined,
+            frames=range(
+                0, frames,
+                max(1, round(FRAMERATE / GIF_FRAMERATE))
+            ),
+            init_func=lambda: update_combined(0),
+            blit=False,
+            interval=1000 * max(
+                1, round(FRAMERATE / GIF_FRAMERATE)
+            ) / FRAMERATE / PLAY_BACK,
+            repeat=False
+        )
+
+        fig_combined._animation = combined_animation
+        fig_combined.tight_layout()
+
+    else:
+        fig_combined = None
+        combined_animation = None
+
     # ----- Plot for x_movement over time - goal of minimizing for earthquake
 
     x_bottom = centers[-1, 0, :]
@@ -642,19 +823,32 @@ def solve(
     ])
 
     bottom_angular_acceleration = angular_acceleration[:, -1]
+    max_bottom_angular_acceleration = max(bottom_angular_acceleration)
+    print(f"Maximum angular acceleration: {max_bottom_angular_acceleration}")
 
     fig_angular_x, angular_x = plt.subplots(figsize=(9, 4))
     angular_x.plot(sol.t, bottom_angular_acceleration)
     angular_x.set(
         xlabel="Time (s)",
-        ylabel="Angular Acceleration (rad/s²)",
+        ylabel="Angular Acceleration (rad/s^2)",
         title="Bottom Link Angular Acceleration"
     )
     angular_x.grid(True)
     fig_angular_x.tight_layout()
 
-    return fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation
-
+    return (
+        fig,
+        fig_angles,
+        fig_energy,
+        fig_x,
+        fig_angular_x,
+        animation,
+        fig_phase if PHASE else None,
+        animation_phase if PHASE else None,
+        fig_combined,
+        combined_animation,
+        max_bottom_angular_acceleration
+    )
 
 def solver_accuracy(methods, angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER):
     cmap = load_cmap("Sunset", keep_first_n=len(methods))

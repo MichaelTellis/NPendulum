@@ -1,0 +1,25 @@
+\documentclass[border=2mm, varwidth]{standalone}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+\definecolor{custombg}{HTML}{2B3348}
+
+\begin{document}
+\pagecolor{custombg}
+\color{white}
+
+\begin{align}
+    V_n = -m_n g  \displaystyle\sum_{i=1}^n l_i\cos(\theta_i)\\
+    V = \displaystyle\sum_{n=1}^N \Big[-m_n g  \displaystyle\sum_{i=1}^n l_i\cos(\theta_i)\Big]
+\end{align}
+
+\begin{align}
+    T_n = \frac{1}{2} m_n\sum_{i=1}^n\sum_{j=1}^n
+                l_i l_j\dot\theta_i\dot\theta_j
+                \cos(\theta_i-\theta_j)\\
+    T = \displaystyle\sum_{n=1}^N \Big[\frac{1}{2} m_n\sum_{i=1}^n\sum_{j=1}^n
+                l_i l_j\dot\theta_i\dot\theta_j
+                \cos(\theta_i-\theta_j)\Big]
+\end{align}
+\end{document}

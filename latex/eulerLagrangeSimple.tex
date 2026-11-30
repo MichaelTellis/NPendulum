@@ -1,0 +1,23 @@
+\documentclass[border=2mm, varwidth]{standalone}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+\definecolor{custombg}{HTML}{2B3348}
+
+\begin{document}
+\pagecolor{custombg}
+\color{white}
+
+    \[
+        \boxed{
+        \begin{aligned}
+            &\sum_{j=1}^N
+            \left[M_{\max(k,j)}l_j\cos(\theta_k-\theta_j)\right]\ddot\theta_j\\
+            &+\sum_{j=1}^N
+            \left[M_{\max(k,j)}l_j\sin(\theta_k-\theta_j)\right]\dot\theta_j^2\\
+            &+gM_k\sin\theta_k=0
+        \end{aligned}
+        }
+    \]
+\end{document}

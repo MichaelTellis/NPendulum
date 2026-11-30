@@ -31,6 +31,7 @@ DEFAULTS = {
     "links": (4, "Number of pendulum links"),
     "masses": ([1.0], "Mass of each link"),
     "lengths": ([1.0], "Length of each link"),
+    "vertical": (True, "Initialize each link with its center of mass vertically below its pivot"),
     "physical": (False, "Whether to use physical pendulum model"),
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
     "b_cm": ([0.5], "with physical=true: downward offset of center of mass"),
@@ -40,6 +41,8 @@ DEFAULTS = {
     #physics and taylor approx
     "pivot": ("none", "Pivot type: none, other (a_x = -t), or earthquake"),
     "earthquake": ("real", "Earthquake type: real or fake"),
+    "pga": (0.3, "with earthquake=fake: peak ground acceleration in g"),
+    "seed": (0, "with earthquake=fake: random seed for the simulated quake"),
     "earthquake_data_folder": ("Earthquake Acceleration Data", "Earthquake data folder path"),
     "earthquake_specific": ("RSN31_PARKF_C08050.AT2", "Earthquake file path"),
     "damping": (0.3, "Damping coefficient (0 for no damping)"),
@@ -59,6 +62,7 @@ DEFAULTS = {
     "gif": (False, "Whether to make GIFs, note: GIFs are only made if save_images is True as well"),
     "gif_framerate": (40, "Framerate for GIFs"),
     "trace_path": (True, "Whether to trace the path of the pendulum"),
+    "run_phase_space": (True, "Whether to determine the phase space of the pendulum."),
     "playback": (0.5, "Playback speed for GIFs"),
     "follow_pivot": (True, "Whether to follow the pivot point in the animation"),
     "plot_show": (True, "Whether to show plots and animations")
@@ -79,7 +83,6 @@ def stop(message):
     sys.exit(f"Error: {message}\nRun  python AnyPendulum_v2.py help  to see every setting.")
 
 def get_settings(argv=None):
-    
     settings = {name: default for name, (default, _) in DEFAULTS.items()}
     for arg in argv:
         if arg.lower() == "help":
@@ -152,7 +155,6 @@ def print_settings(settings):
     print("-" * 20 + "\n change settings by running: python AnyPendulum_v2.py name=value; run  python AnyPendulum_v2.py help to see list of settings \n")
 
 
-
 settings = get_settings(sys.argv[1:])
 settings = validate_settings(settings)
 
@@ -164,6 +166,7 @@ if settings["pivot"] == "earthquake" and settings["earthquake"] == "real":
         stop("Earthquake file does not exist.")
 
 print_settings(settings)
+
 #--------- Get configuration -------------------
 N = settings["links"]
 
@@ -175,6 +178,7 @@ initial_omegas = settings["omegas"]
 
 ORDER =settings["order"]
 PHYSICAL_PENDULUM = settings["physical"]
+INITIALLY_VERTICAL = settings["vertical"]
 
 # Reset for if not physical but point masses
 if PHYSICAL_PENDULUM:
@@ -187,16 +191,21 @@ else:
     a_cm = np.zeros(N)
     b_cm = lengths
 
+if INITIALLY_VERTICAL:
+    initial_thetas = -np.arctan2(a_cm, b_cm)
 
 USE_EARTHQUAKE = settings["pivot"] == "earthquake"
-USE_OTHER_ACCELERATION = settings["pivot"] == "other"  # ignored if USE_EARTHQUAKE = True
+USE_OTHER_ACCELERATION = settings["pivot"] == "other"
 REAL_EARTHQUAKE = settings["earthquake"] == "real"
 earthquake_specific = Path(settings["earthquake_data_folder"]) / settings["earthquake_specific"]
 USE_DAMPING = settings["damping"] != 0 
 DAMPING = settings["damping"]
+PGA = settings["pga"]
+SEED = settings["seed"]
 
 FOLLOW_PIVOT = settings["follow_pivot"]
-TRACE_PATH =settings["trace_path"]
+TRACE_PATH = settings["trace_path"]
+PHASE = settings["run_phase_space"]
 GIF_FRAMERATE = settings["gif_framerate"]
 SAVE_IMAGES = settings["save_images"]
 SAVE_GIF = settings["gif"] and SAVE_IMAGES
@@ -245,8 +254,8 @@ motion_args = (
     initial_thetas, ORDER, G,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
-    USE_DAMPING, DAMPING
-)
+    USE_DAMPING, DAMPING,
+PGA, SEED)
 
 for m in settings["methods"]:
     start_time = time.perf_counter()
@@ -301,15 +310,15 @@ for method, solution in solutions.items():
             / (solution.t[-1] - solution.t[0])
         ))
 
-    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation = pendulum.solve(
+    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration = pendulum.solve(
         solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         REAL_EARTHQUAKE, earthquake_specific,
         USE_DAMPING, DAMPING,
-        FOLLOW_PIVOT, TRACE_PATH,
+        FOLLOW_PIVOT, TRACE_PATH, PHASE,
         FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
-        errors, motion_args
+        errors, motion_args, PGA, SEED
     )
 
     if SAVE_IMAGES:
@@ -332,8 +341,8 @@ for method, solution in solutions.items():
         fig_angular_x.savefig(
             method_folder / "x_angular_acceleration.png",
             dpi=300, bbox_inches="tight"
-
         )
+
     if SAVE_GIF:
         # Save pendulum animation as GIF
         print(f"Saving {method} GIF...", flush=True)
@@ -344,12 +353,30 @@ for method, solution in solutions.items():
             dpi=80
         )
 
-        print(f"Finished {method} GIF.", flush=True)
+        if PHASE:
+            # Save pendulum phase space animation as GIF
+            print(f"Saving {method} Phase Space GIF...", flush=True)
+            animation_phase.save(
+                method_folder / "pendulum_phase.gif",
+                writer="pillow",
+                fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
+                dpi=80
+            )
+
+            # Save pendulum phase space animation as GIF
+            print(f"Saving {method} Combined Pendulum & Phase Space GIF...", flush=True)
+            combined_animation.save(
+                method_folder / "combined_pendulum_phase.gif",
+                writer="pillow",
+                fps=FRAMERATE * PLAY_BACK / max(1, round(FRAMERATE / GIF_FRAMERATE)),
+                dpi=80
+            )
+
+        print(f"Finished {method} GIFs.", flush=True)
     if PLOT_SHOW:
         plt.show()
 
     plt.close('all')
-
 
 # ------------------- Solver Accuracy Comparison -------------------
 if RUN_ALL: pendulum.solver_accuracy(settings["methods"], angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER)
