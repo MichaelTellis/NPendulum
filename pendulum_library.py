@@ -73,17 +73,17 @@ def trig(theta, order=None):
 from functools import lru_cache
 
 @lru_cache(maxsize=16)
-def earthquake_data(real_earthquake, earthquake_specific):
+def earthquake_data(real_earthquake, earthquake_specific, pga_g=0.3, seed=0):
     if real_earthquake:
         EQ_t, EQ_a = load_real_quake(earthquake_specific)
     else:
-        EQ_t, EQ_a = simulate_earthquake()
+        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
 
     return np.asarray(EQ_t), np.asarray(EQ_a)
 
 
-def earthquake(t, real_earthquake=True, earthquake_specific: Path = None):
-    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific)
+def earthquake(t, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific, pga_g, seed)
 
     t = np.asarray(t, dtype=float)
     ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
@@ -96,17 +96,17 @@ def other_acceleration(t):
     return -t, np.zeros_like(t, dtype=float)
 
 
-def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None):
-    return earthquake(t, real_earthquake, earthquake_specific) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
+def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+    return earthquake(t, real_earthquake, earthquake_specific, pga_g, seed) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
 
 
-def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None):
+def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     t = np.asarray(t, dtype=float)
 
     if t.ndim != 1 or len(t) < 2 or np.any(np.diff(t) <= 0):
         raise ValueError("t must be a strictly increasing array.")
 
-    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     ax = np.broadcast_to(ax, t.shape)
     ay = np.broadcast_to(ay, t.shape)
@@ -212,11 +212,11 @@ def d_theta_2_matrix(masses, lengths, a_cm, b_cm, thetas, order):
 
     return matrix
 
-def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None):
+def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     N = len(masses)
     vector = np.zeros(N)
 
-    ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     for k in range(N):
         for n in range(k, N):
@@ -247,7 +247,7 @@ def applied_torques(N, t, theta, omega):
 def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER, G, USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         real_earthquake, earthquake_specific,
-        USE_DAMPING, DAMPING):
+        USE_DAMPING, DAMPING, pga_g=0.3, seed=0):
     thetas = state[0::2]
     theta_dots = state[1::2]
 
@@ -266,7 +266,8 @@ def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER, t, g=G,
         use_earthquake=USE_EARTHQUAKE,
         use_other_acceleration=USE_OTHER_ACCELERATION,
-        real_earthquake=real_earthquake, earthquake_specific=earthquake_specific
+        real_earthquake=real_earthquake, earthquake_specific=earthquake_specific,
+        pga_g=pga_g, seed=seed
     )
 
     F = applied_torques(len(masses), t, thetas, theta_dots).copy()
@@ -329,11 +330,11 @@ def relative_energy(state, masses, I_cm, lengths, a_cm, b_cm, G):
 
 def power_balance(t, state, masses, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING,
-        real_earthquake = True, earthquake_specific: Path = None):
+        real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     thetas = state[0::2]
     theta_dots = state[1::2]
 
-    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific)
+    ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific, pga_g, seed)
 
     R = np.hypot(a_cm, b_cm)
     phi = np.arctan2(a_cm, b_cm)
@@ -380,14 +381,14 @@ def solve(
     USE_DAMPING, DAMPING,
     FOLLOW_PIVOT, TRACE_PATH, PHASE,
     FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
-    errors, motion_args = None):
+    errors, motion_args = None, pga_g=0.3, seed=0):
     
     N = len(masses)
     # ------------------- Pivot and Link Positions -------------------
     xp, yp = pivot_trajectory(
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, sol.t,
         real_earthquake=real_earthquake,
-        earthquake_specific=earthquake_specific
+        earthquake_specific=earthquake_specific, pga_g=pga_g, seed=seed
     )    
     
     theta = sol.y[0::2]
@@ -432,7 +433,7 @@ def solve(
     
     power = np.array([
         power_balance(sol.t[f], sol.y[:, f], masses, lengths, a_cm, b_cm,
-        USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific)
+        USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific, pga_g, seed)
         for f in range(frames)
     ])
     

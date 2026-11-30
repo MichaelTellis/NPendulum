@@ -41,6 +41,8 @@ DEFAULTS = {
     #physics and taylor approx
     "pivot": ("none", "Pivot type: none, other (a_x = -t), or earthquake"),
     "earthquake": ("real", "Earthquake type: real or fake"),
+    "pga": (0.3, "with earthquake=fake: peak ground acceleration in g"),
+    "seed": (0, "with earthquake=fake: random seed for the simulated quake"),
     "earthquake_data_folder": ("Earthquake Acceleration Data", "Earthquake data folder path"),
     "earthquake_specific": ("RSN31_PARKF_C08050.AT2", "Earthquake file path"),
     "damping": (0.3, "Damping coefficient (0 for no damping)"),
@@ -198,6 +200,8 @@ REAL_EARTHQUAKE = settings["earthquake"] == "real"
 earthquake_specific = Path(settings["earthquake_data_folder"]) / settings["earthquake_specific"]
 USE_DAMPING = settings["damping"] != 0 
 DAMPING = settings["damping"]
+PGA = settings["pga"]
+SEED = settings["seed"]
 
 FOLLOW_PIVOT = settings["follow_pivot"]
 TRACE_PATH = settings["trace_path"]
@@ -250,8 +254,8 @@ motion_args = (
     initial_thetas, ORDER, G,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
-    USE_DAMPING, DAMPING
-)
+    USE_DAMPING, DAMPING,
+PGA, SEED)
 
 for m in settings["methods"]:
     start_time = time.perf_counter()
@@ -314,7 +318,7 @@ for method, solution in solutions.items():
         USE_DAMPING, DAMPING,
         FOLLOW_PIVOT, TRACE_PATH, PHASE,
         FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
-        errors, motion_args
+        errors, motion_args, PGA, SEED
     )
 
     if SAVE_IMAGES:
