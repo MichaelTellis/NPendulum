@@ -32,6 +32,7 @@ DEFAULTS = {
     "links": (4, "Number of pendulum links"),
     "masses": ([1.0], "Mass of each link"),
     "lengths": ([1.0], "Length of each link"),
+    "moment_inertia_factor": ([1/12], "Moment of inertial factor (multiply by mass * length**2 to get actual moment)"),
     "vertical": (True, "Initialize each link with its center of mass vertically below its pivot"),
     "physical": (False, "Whether to use physical pendulum model"),
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
@@ -59,6 +60,7 @@ DEFAULTS = {
     "atol": (1e-12, "Absolute tolerance for solvers"),
     #output
     "output": ("pendulum_output", "Output folder"),
+    "results_only": (False, "Calculate metrics without generating plots or animations"),
     "save_images": (False, "Whether to save images and GIFs"),
     "gif": (False, "Whether to make GIFs, note: GIFs are only made if save_images is True as well"),
     "gif_framerate": (40, "Framerate for GIFs"),
@@ -184,7 +186,7 @@ INITIALLY_VERTICAL = settings["vertical"]
 # Reset for if not physical but point masses
 if PHYSICAL_PENDULUM:
     # Local coordinates: +a to the right, +b down when theta = 0
-    I_cm = masses * lengths**2 / 12.0
+    I_cm = masses * lengths**2 * settings["moment_inertia_factor"]
     a_cm = settings["a_cm"]
     b_cm = settings["b_cm"]
 else:
@@ -211,6 +213,7 @@ GIF_FRAMERATE = settings["gif_framerate"]
 SAVE_IMAGES = settings["save_images"]
 SAVE_GIF = settings["gif"] and SAVE_IMAGES
 RUN_ALL = len(settings["methods"])>1 # runs all integration techniques
+RESULTS_ONLY = settings["results_only"]
 
 START, END, FRAMERATE, PLAY_BACK = settings["start"], settings["end"], settings["framerate"], settings["playback"]
 RUNTIME = END - START
@@ -256,7 +259,7 @@ motion_args = (
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
     USE_DAMPING, DAMPING,
-PGA, SEED)
+    PGA, SEED)
 
 for m in settings["methods"]:
     start_time = time.perf_counter()
@@ -310,6 +313,58 @@ for method, solution in solutions.items():
             np.trapezoid(mean_squared_error, x=solution.t)
             / (solution.t[-1] - solution.t[0])
         ))
+
+    if RESULTS_ONLY:
+        max_horizontal_acceleration, max_resid_error = (
+            pendulum.simulation_metrics(
+                solution,
+                masses, I_cm, lengths, a_cm, b_cm,
+                G,
+                USE_EARTHQUAKE,
+                USE_OTHER_ACCELERATION,
+                USE_DAMPING,
+                DAMPING,
+                motion_args,
+                REAL_EARTHQUAKE,
+                earthquake_specific,
+                PGA,
+                SEED
+            )
+        )
+
+        OUTPUT_FOLDER.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        with open(
+            OUTPUT_FOLDER / "results.csv",
+            "w",
+            newline=""
+        ) as f:
+            writer = csv.writer(f)
+
+            writer.writerow([
+                "max_horizontal_acceleration",
+                "max_resid_error"
+            ])
+
+            writer.writerow([
+                max_horizontal_acceleration,
+                max_resid_error
+            ])
+
+        print(
+            f"Maximum horizontal acceleration: "
+            f"{max_horizontal_acceleration:.6f} m/s^2"
+        )
+
+        print(
+            f"Maximum energy residual: "
+            f"{max_resid_error:.6e} J"
+        )
+
+        continue
 
     fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration, max_resid_error = pendulum.solve(
         solution, masses, I_cm, lengths, a_cm, b_cm,

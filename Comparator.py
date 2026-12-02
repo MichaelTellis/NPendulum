@@ -4,7 +4,7 @@ import subprocess
 import sys
 from itertools import product
 
-links_num = [1]
+links_num = list(range(1, 8))
 masses = [.25, .5, 1, 2, 4, 8, 16]
 lengths = [.25, .5, 1, 2, 4, 8, 16]
 a_cms = [-.6, -.4, -.2, 0, .2, .4, .6]

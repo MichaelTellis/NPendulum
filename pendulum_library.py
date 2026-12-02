@@ -373,6 +373,106 @@ def power_balance(t, state, masses, lengths, a_cm, b_cm,
 
     return P_pivot + P_damping + P_torque
 
+
+def simulation_metrics( # same as solve but without plotting
+    sol, masses, I_cm, lengths, a_cm, b_cm,
+    G, USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
+    USE_DAMPING, DAMPING, motion_args,
+    real_earthquake=True, earthquake_specific=None,
+    pga_g=0.3, seed=0
+):
+    N = len(masses)
+
+    theta = sol.y[0::2]
+    omega = sol.y[1::2]
+
+    # Calculate angular accelerations at each saved time
+    angular_acceleration = np.array([
+        motion(
+            sol.t[i],
+            sol.y[:, i],
+            *motion_args
+        )[1::2]
+        for i in range(len(sol.t))
+    ]).T
+
+    # Bottom physical body's center-of-mass geometry
+    R = np.hypot(a_cm[-1], b_cm[-1])
+    phi = np.arctan2(a_cm[-1], b_cm[-1])
+
+    # Contribution from all preceding links
+    horizontal_acceleration = np.zeros(len(sol.t))
+
+    for i in range(N - 1):
+        horizontal_acceleration += lengths[i] * (
+            angular_acceleration[i] * np.cos(theta[i])
+            - omega[i]**2 * np.sin(theta[i])
+        )
+
+    # Contribution from bottom body's center of mass
+    horizontal_acceleration += R * (
+        angular_acceleration[-1]
+        * np.cos(theta[-1] + phi)
+        - omega[-1]**2
+        * np.sin(theta[-1] + phi)
+    )
+
+    # Add horizontal acceleration of the moving pivot
+    ax, _ = acceleration(
+        USE_EARTHQUAKE,
+        USE_OTHER_ACCELERATION,
+        sol.t,
+        real_earthquake,
+        earthquake_specific,
+        pga_g,
+        seed
+    )
+
+    horizontal_acceleration += ax
+
+    max_horizontal_acceleration = float(
+        np.max(np.abs(horizontal_acceleration))
+    )
+
+    # ---------------- ENERGY RESIDUAL ----------------
+    E = np.array([
+        relative_energy(
+            sol.y[:, i],
+            masses, I_cm, lengths,
+            a_cm, b_cm, G
+        )
+        for i in range(len(sol.t))
+    ])
+
+    power = np.array([
+        power_balance(
+            sol.t[i],
+            sol.y[:, i],
+            masses, lengths, a_cm, b_cm,
+            USE_EARTHQUAKE,
+            USE_OTHER_ACCELERATION,
+            USE_DAMPING,
+            DAMPING,
+            real_earthquake,
+            earthquake_specific,
+            pga_g,
+            seed
+        )
+        for i in range(len(sol.t))
+    ])
+
+    work = cumulative_trapezoid(
+        power, sol.t, initial=0.0
+    )
+
+    residual = E[:, 2] - E[0, 2] - work
+
+    max_resid_error = float(
+        np.max(np.abs(residual))
+    )
+
+    return max_horizontal_acceleration, max_resid_error
+
 def solve(
     sol,
     masses, I_cm, lengths, a_cm, b_cm,
@@ -824,7 +924,7 @@ def solve(
     ])
 
     bottom_angular_acceleration = angular_acceleration[:, -1]
-    max_bottom_angular_acceleration = max(bottom_angular_acceleration)
+    max_bottom_angular_acceleration = max(np.abs(bottom_angular_acceleration))
     print(f"Maximum angular acceleration: {max_bottom_angular_acceleration}")
 
     fig_angular_x, angular_x = plt.subplots(figsize=(9, 4))
