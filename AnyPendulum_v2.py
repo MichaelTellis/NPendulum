@@ -128,14 +128,18 @@ def validate_settings(settings):
     
     for arr_name in ["masses", "lengths", "thetas", "omegas", "a_cm", "b_cm"]:
         arr = settings[arr_name]
+
+        # If only one value is provided, set all bobs to this characteristic value
         if len(arr) == 1:
             arr = np.full(N, arr[0])
 
+        # If not, the total number of values must match number of bobs
         elif len(arr) != N:
             stop(f"Length of '{arr_name}' must be equal to number of links ({N}).")
         settings[arr_name] = np.array(arr, dtype=float)
 
-    settings["thetas"] = np.radians(settings["thetas"])  # Conv degree to rads
+    # Conv degree to rads
+    settings["thetas"] = np.radians(settings["thetas"])  
 
     # Ensure that mass, moment of inertia, and length are both non-negative
     if np.any(settings["masses"] <= 0) or np.any(settings["lengths"] <= 0) or np.any(settings["I_cm"] < 0):
@@ -149,6 +153,7 @@ def validate_settings(settings):
     else:
         stop(f"Order is not valid, must be 'none' or a positive int.")
 
+    # Earthquake validation
     if settings["pivot"] not in ("none", "other", "earthquake"):
         stop(f"Pivot type must be 'none', 'other', or 'earthquake'.")
     if settings["methods"] == ["all"]:
@@ -157,16 +162,15 @@ def validate_settings(settings):
         for method in settings["methods"]:
             if method not in METHODS:
                 stop(f"unknown integration method {method}. must be in this list: {METHODS}")
+
+    # Ensure earthquake and damping parameters are within acceptible ranges
+    if np.any(settings["pga"] <= 0) or np.any(settings["damping"] <= 0):
+        raise ValueError("Invalid pga or damping factor.")
+
     if settings["start"] >= settings["end"]:
         stop("Start time must be less than end time.")
+
     return settings
-
-def print_settings(settings):
-    
-    print("-" * 20 + "Pendulum Simulation Settings:" + "-" * 20 + "\n")
-    pprint(settings, sort_dicts=False) 
-    print("-" * 20 + "\n change settings by running: python AnyPendulum_v2.py name=value; run  python AnyPendulum_v2.py help to see list of settings \n")
-
 
 settings = get_settings(sys.argv[1:])
 settings = validate_settings(settings)
@@ -177,8 +181,6 @@ if settings["earthquake"] not in ("real", "fake"):
 if settings["pivot"] == "earthquake" and settings["earthquake"] == "real":
     if not (Path(settings["earthquake_data_folder"]) / settings["earthquake_specific"]).is_file():
         stop("Earthquake file does not exist.")
-
-print_settings(settings)
 
 #--------- Get configuration -------------------
 N = settings["links"]
