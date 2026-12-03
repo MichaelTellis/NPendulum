@@ -53,19 +53,3 @@ def load_real_quake(file):
     return t, real_a
 
 
-def earthquake_data(real_earthquake, earthquake_specific, pga_g=0.3, seed=0):
-    if real_earthquake:
-        EQ_t, EQ_a = load_real_quake(earthquake_specific)
-    else:
-        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
-
-    return np.asarray(EQ_t), np.asarray(EQ_a)
-
-
-def earthquake(t, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
-    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific, pga_g, seed)
-
-    t = np.asarray(t, dtype=float)
-    ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
-
-    return ax, np.zeros_like(t, dtype=float)

@@ -72,9 +72,31 @@ def trig(theta, order=None):
 # ------------------- Pivot Acceleration -------------------
 
 @lru_cache(maxsize=16)
-def other_acceleration(t):
-    t = np.asarray(t)
-    return -t, np.zeros_like(t, dtype=float)
+class Earthquake:
+    def __init__(self, t=None, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+        self.t = t
+        self.real_earthquake = real_earthquake
+        self.earthquake_specific = earthquake_specific
+        self.pga_g = pga_g
+        self.seed = seed
+
+
+    def earthquake_data(self):
+        if self.real_earthquake:
+            EQ_t, EQ_a = load_real_quake(self.earthquake_specific)
+        else:
+            EQ_t, EQ_a = simulate_earthquake(pga_g=self.pga_g, seed=self.seed)
+
+        return np.asarray(EQ_t), np.asarray(EQ_a)
+
+
+    def earthquake(self):
+        EQ_t, EQ_a = Earthquake(self).earthquake_data()
+
+        t = np.asarray(self.t, dtype=float)
+        ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
+
+        return ax, np.zeros_like(t, dtype=float)
 
 
 def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
@@ -83,8 +105,18 @@ def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = Tr
     If USE_EARTHQUAKE is True, either a specific earthquake acceleration file is selected
     or a modeled acceleration is created.
     """
-    return realsimquake.earthquake(t, real_earthquake, earthquake_specific, pga_g, seed) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
+    def other_acceleration(t):
+        t = np.asarray(t)
+        return -t, np.zeros_like(t, dtype=float)
 
+    if USE_EARTHQUAKE:
+        return Earthquake(t, real_earthquake, earthquake_specific, pga_g, seed).earthquake()
+
+    if USE_OTHER_ACCELERATION:
+        return other_acceleration(t)
+
+    else:
+        return (0.0, 0.0)
 
 def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     t = np.asarray(t, dtype=float)
@@ -105,142 +137,114 @@ def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, 
 
     return x, y
 
-# ------------------- Adjusted Length and Angles -------------------
-
-def length_defined(lengths, a_cm, b_cm, index, pendulum_number):
-    if index < pendulum_number:
-        return lengths[index]
-    elif index == pendulum_number:
-        distance_to_cm = (a_cm[index] ** 2 + b_cm[index] ** 2) ** (1/2)
-        return distance_to_cm
-    elif index > pendulum_number:
-        return 0
-
-
-def angle_defined(angles, a_cm, b_cm, index, pendulum_number):
-    if index < pendulum_number:
-        return angles[index]
-    elif index == pendulum_number:
-        phi = math.atan2(a_cm[index], b_cm[index])
-        return angles[index] + phi
-    elif index > pendulum_number:
-        return 0
-
 # ------------------- Derived Matrix Equations -------------------
 
-def dd_theta_matrix(masses, I_cm, lengths, a_cm, b_cm, thetas, order):
-    N = len(masses)
-    matrix = np.zeros((N, N))
+class SolverMatrix:
+    def __init__(self, link_count, masses, I_cm, lengths, a_cm, b_cm, thetas, order):
+        self.link_count = link_count
+        self.masses = masses
+        self.I_cm = I_cm
+        self.lengths = lengths
+        self.a_cm = a_cm
+        self.b_cm = b_cm
+        self.thetas = thetas
+        self.order = order
 
-    for k in range(N):
-        for j in range(N):
+    def dd_theta_matrix(self):
+        N = self.link_count
+        matrix = np.zeros((N, N))
 
-            # Rotational inertia about center of mass
-            if k == j:
-                matrix[k, j] = I_cm[k]
+        for k in range(N):
+            for j in range(N):
 
-            # Translational inertia contributions
-            for n in range(max(k, j), N):
-                theta_nk = angle_defined(
-                    thetas, a_cm, b_cm, k, n
-                )
-                theta_nj = angle_defined(
-                    thetas, a_cm, b_cm, j, n
-                )
+                # Rotational inertia about center of mass
+                if k == j:
+                    matrix[k, j] = self.I_cm[k]
 
-                length_nk = length_defined(
-                    lengths, a_cm, b_cm, k, n
-                )
-                length_nj = length_defined(
-                    lengths, a_cm, b_cm, j, n
-                )
+                # Translational inertia contributions
+                for n in range(max(k, j), N):
+                    theta_nk = PendulumGeometry(self.a_cm, self.b_cm, thetas=self.thetas).angle_defined(k, n)
+                    theta_nj = PendulumGeometry(self.a_cm, self.b_cm, thetas=self.thetas).angle_defined(j, n)
 
-                matrix[k, j] += (
-                    masses[n]
+                    length_nk = PendulumGeometry(self.a_cm, self.b_cm, lengths=self.lengths).length_defined(k, n)
+                    length_nj = PendulumGeometry(self.a_cm, self.b_cm, lengths=self.lengths).length_defined(j, n)
+
+                    matrix[k, j] += (
+                        self.masses[n]
+                        * length_nk
+                        * length_nj
+                        * trig(
+                            theta_nk - theta_nj, self.order
+                        )[1]
+                    )
+
+        return matrix
+
+
+    def d_theta_matrix(self):
+        N = self.link_count
+        matrix = np.zeros((N, N))
+
+        for k in range(N):
+            for j in range(N):
+
+                for n in range(max(k, j), N):
+
+                    theta_nk = PendulumGeometry(self.a_cm, self.b_cm, thetas=self.thetas).angle_defined(k, n)
+                    theta_nj = PendulumGeometry(self.a_cm, self.b_cm, thetas=self.thetas).angle_defined(j, n)
+
+                    length_nk = PendulumGeometry(self.a_cm, self.b_cm, lengths=self.lengths).length_defined(k, n)
+                    length_nj = PendulumGeometry(self.a_cm, self.b_cm, lengths=self.lengths).length_defined(j, n)
+
+                    matrix[k, j] += (
+                        self.masses[n]
+                        * length_nk
+                        * length_nj
+                        * trig(
+                            theta_nk - theta_nj, self.order
+                        )[0]
+                    )
+
+        return matrix
+
+
+    def theta_matrix(self, t, g=9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+        N = len(self.masses)
+        vector = np.zeros(N)
+
+        ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific, pga_g, seed)
+
+        for k in range(N):
+            for n in range(k, N):
+
+                theta_nk = PendulumGeometry(self.a_cm, self.b_cm, thetas=self.thetas).angle_defined(k, n)
+                length_nk = PendulumGeometry(self.a_cm, self.b_cm, lengths=self.lengths).length_defined(k, n)
+
+                vector[k] += (
+                    self.masses[n]
                     * length_nk
-                    * length_nj
-                    * trig(
-                        theta_nk - theta_nj, order
-                    )[1]
-                )
-
-    return matrix
-
-
-def d_theta_matrix(masses, lengths, a_cm, b_cm, thetas, order):
-    N = len(masses)
-    matrix = np.zeros((N, N))
-
-    for k in range(N):
-        for j in range(N):
-
-            for n in range(max(k, j), N):
-                theta_nk = angle_defined(
-                    thetas, a_cm, b_cm, k, n
-                )
-                theta_nj = angle_defined(
-                    thetas, a_cm, b_cm, j, n
-                )
-
-                length_nk = length_defined(
-                    lengths, a_cm, b_cm, k, n
-                )
-                length_nj = length_defined(
-                    lengths, a_cm, b_cm, j, n
-                )
-
-                matrix[k, j] += (
-                    masses[n]
+                    * ax * trig(theta_nk, self.order)[1]
+                    + self.masses[n]
                     * length_nk
-                    * length_nj
-                    * trig(
-                        theta_nk - theta_nj, order
-                    )[0]
+                    * (ay + g) * trig(theta_nk, self.order)[0]
                 )
 
-    return matrix
+        return vector
 
 
-def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
-    N = len(masses)
-    vector = np.zeros(N)
+    def applied_torques(self, t, theta_dots, USE_DAMPING, DAMPING):
+        """
+        Applied torque separate from gravity
+        """
+        # Rayleigh Dissipation
+        if USE_DAMPING:
+            rayleigh_dissipation =  - DAMPING * theta_dots
+        else:
+            rayleigh_dissipation = np.zeros_like(theta_dots, dtype=float)
+        # Extra torque
+        extra_torque = 0.0
 
-    ax, ay = acceleration(use_earthquake, use_other_acceleration, t, real_earthquake, earthquake_specific, pga_g, seed)
-
-    for k in range(N):
-        for n in range(k, N):
-            theta_nk = angle_defined(
-                thetas, a_cm, b_cm, k, n
-            )
-
-            length_nk = length_defined(
-                lengths, a_cm, b_cm, k, n
-            )
-
-            vector[k] += (
-                masses[n]
-                * length_nk
-                * ax * trig(theta_nk, order)[1]
-                + masses[n]
-                * length_nk
-                * (ay + g) * trig(theta_nk, order)[0]
-            )
-
-    return vector
-
-def applied_torques(link_count, t, theta, theta_dots, USE_DAMPING, DAMPING):
-    """
-    Applied torque separate from gravity
-    """
-    # Rayleigh Dissipation
-    if USE_DAMPING:
-        rayleigh_dissipation =  - DAMPING * theta_dots
-    else:
-        rayleigh_dissipation = np.zeros_like(theta_dots, dtype=float)
-    # Extra torque
-    extra_torque = 0.0
-
-    return rayleigh_dissipation + extra_torque
+        return rayleigh_dissipation + extra_torque
 
 # ------------------- Equations of Motion -------------------
 
@@ -253,26 +257,20 @@ def motion(t, state, link_count, masses, I_cm, lengths, a_cm, b_cm,
     thetas = state[0::2]
     theta_dots = state[1::2]
 
-    A = dd_theta_matrix(
-        masses, I_cm, lengths, a_cm, b_cm,
-        thetas, ORDER
-    )
+    matrices = SolverMatrix(link_count, masses, I_cm, lengths, a_cm, b_cm, thetas, ORDER)
+    A = matrices.dd_theta_matrix()
 
-    B = d_theta_matrix(
-        masses, lengths, a_cm, b_cm,
-        thetas, ORDER
-    )
+    B = matrices.d_theta_matrix()
 
-    C = theta_matrix(
-        masses, lengths, a_cm, b_cm,
-        thetas, ORDER, t, g=G,
+    C = matrices.theta_matrix(
+        t=t, g=G,
         use_earthquake=USE_EARTHQUAKE,
         use_other_acceleration=USE_OTHER_ACCELERATION,
         real_earthquake=real_earthquake, earthquake_specific=earthquake_specific,
         pga_g=pga_g, seed=seed
     )
 
-    F = applied_torques(link_count, t, thetas, theta_dots, USE_DAMPING, DAMPING)
+    F = matrices.applied_torques(t, theta_dots, USE_DAMPING, DAMPING)
 
     theta_ddot = np.linalg.solve(
         A,
@@ -287,47 +285,76 @@ def motion(t, state, link_count, masses, I_cm, lengths, a_cm, b_cm,
 
 # ------------------- Geometry for Visualization -------------------
 
-def geometry(theta, a_cm, b_cm, lengths):
-    n = len(theta)
+class PendulumGeometry():
+    def __init__(self, a_cm, b_cm, thetas=None, lengths=None):
+        self.thetas = thetas
+        self.a_cm = a_cm
+        self.b_cm = b_cm
+        self.lengths = lengths
 
-    s, c = np.sin(theta), np.cos(theta)
+        self.R = np.hypot(self.a_cm, self.b_cm)
+        self.phi = np.arctan2(self.a_cm, self.b_cm)
 
-    joint = np.zeros((n + 1, 2))
-    com = np.zeros((n, 2))
+    # ------------------- Adjusted Length and Angles -------------------
 
-    for k in range(n):
-        com[k] = joint[k] + np.array([
-            a_cm[k] * c[k] + b_cm[k] * s[k],
-            a_cm[k] * s[k] - b_cm[k] * c[k]
-        ])
+    def length_defined(self, index, pendulum_number):
+        if index < pendulum_number:
+            return self.lengths[index]
+        elif index == pendulum_number:
+            distance_to_cm = (self.a_cm[index] ** 2 + self.b_cm[index] ** 2) ** (1/2)
+            return distance_to_cm
+        elif index > pendulum_number:
+            return 0
 
-        joint[k + 1] = joint[k] + lengths[k] * np.array([
-            s[k], -c[k]
-        ])
 
-    return com, joint
+    def angle_defined(self, index, pendulum_number):
+        if index < pendulum_number:
+            return self.thetas[index]
+        elif index == pendulum_number:
+            phi = math.atan2(self.a_cm[index], self.b_cm[index])
+            return self.thetas[index] + phi
+        elif index > pendulum_number:
+            return 0
+
+    # Adjustment factor for physical pendulums
+    def geometry(self):
+        n = len(self.thetas)
+
+        s, c = np.sin(self.thetas), np.cos(self.thetas)
+
+        joint = np.zeros((n + 1, 2))
+        com = np.zeros((n, 2))
+
+        for k in range(n):
+            com[k] = joint[k] + np.array([
+                self.a_cm[k] * c[k] + self.b_cm[k] * s[k],
+                self.a_cm[k] * s[k] - self.b_cm[k] * c[k]
+            ])
+
+            joint[k + 1] = joint[k] + self.lengths[k] * np.array([
+                s[k], -c[k]
+            ])
+
+        return com, joint
 
 
 # ------------------- Energy -------------------
 
-def relative_energy(state, masses, I_cm, lengths, a_cm, b_cm, G):
+def relative_energy(state, link_count, masses, I_cm, lengths, a_cm, b_cm, G):
     thetas = state[0::2]
     theta_dots = state[1::2]
 
-    A = dd_theta_matrix(
-        masses, I_cm, lengths, a_cm, b_cm,
-        thetas, None
-    )
+    A = SolverMatrix(link_count, masses, I_cm, lengths, a_cm, b_cm, thetas, order=None).dd_theta_matrix()
 
     T = 0.5 * theta_dots @ A @ theta_dots
 
-    com, _ = geometry(thetas, a_cm, b_cm, lengths)
+    com, _ = PendulumGeometry(a_cm, b_cm, thetas, lengths).geometry()
     V = G * masses @ com[:, 1]
 
     return T, V, T + V
 
 
-def power_balance(link_count, t, state, masses, lengths, a_cm, b_cm,
+def power_balance(link_count, t, state, masses, I_cm, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING,
         real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     thetas = state[0::2]
@@ -335,8 +362,8 @@ def power_balance(link_count, t, state, masses, lengths, a_cm, b_cm,
 
     ax, ay = acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake, earthquake_specific, pga_g, seed)
 
-    R = np.hypot(a_cm, b_cm)
-    phi = np.arctan2(a_cm, b_cm)
+    R = PendulumGeometry(a_cm, b_cm).R
+    phi = PendulumGeometry(a_cm, b_cm).phi
 
     P_pivot = 0.0
 
@@ -363,7 +390,7 @@ def power_balance(link_count, t, state, masses, lengths, a_cm, b_cm,
             float(ax) * vx + float(ay) * vy
         )
 
-    P_torque = applied_torques(link_count, t, thetas, theta_dots, USE_DAMPING, DAMPING) @ theta_dots
+    P_torque = SolverMatrix(link_count, masses, I_cm, lengths, a_cm, b_cm, thetas, order=None).applied_torques(t, theta_dots, USE_DAMPING, DAMPING) @ theta_dots
 
     return P_pivot + P_torque
 
@@ -390,8 +417,8 @@ def simulation_metrics( # same as solve but without plotting
     ]).T
 
     # Bottom physical body's center-of-mass geometry
-    R = np.hypot(a_cm[-1], b_cm[-1])
-    phi = np.arctan2(a_cm[-1], b_cm[-1])
+    R = PendulumGeometry(a_cm[-1], b_cm[-1]).R
+    phi = PendulumGeometry(a_cm[-1], b_cm[-1]).phi
 
     # Contribution from all preceding links
     horizontal_acceleration = np.zeros(len(sol.t))
@@ -431,7 +458,7 @@ def simulation_metrics( # same as solve but without plotting
     E = np.array([
         relative_energy(
             sol.y[:, i],
-            masses, I_cm, lengths,
+            link_count, masses, I_cm, lengths,
             a_cm, b_cm, G
         )
         for i in range(len(sol.t))
@@ -442,7 +469,7 @@ def simulation_metrics( # same as solve but without plotting
             link_count,
             sol.t[i],
             sol.y[:, i],
-            masses, lengths, a_cm, b_cm,
+            masses, I_cm, lengths, a_cm, b_cm,
             USE_EARTHQUAKE,
             USE_OTHER_ACCELERATION,
             USE_DAMPING,
@@ -494,7 +521,8 @@ def solve(
     centers = np.zeros((N, 2, frames))
     
     for f in range(frames):
-        com, joint = geometry(theta[:, f], a_cm, b_cm, lengths)
+
+        com, joint = PendulumGeometry(a_cm, b_cm, theta[:, f], lengths).geometry()
     
         centers[:, :, f] = com + np.array([xp[f], yp[f]])
         joints[:, :, f] = joint + np.array([xp[f], yp[f]])
@@ -521,12 +549,12 @@ def solve(
     # ------------------- Energy Plot -------------------
     
     E = np.array([
-        relative_energy(sol.y[:, f], masses, I_cm, lengths, a_cm, b_cm, G)
+        relative_energy(sol.y[:, f], link_count, masses, I_cm, lengths, a_cm, b_cm, G)
         for f in range(frames)
     ])
     
     power = np.array([
-        power_balance(link_count, sol.t[f], sol.y[:, f], masses, lengths, a_cm, b_cm,
+        power_balance(link_count, sol.t[f], sol.y[:, f], masses, I_cm, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific, pga_g, seed)
         for f in range(frames)
     ])
