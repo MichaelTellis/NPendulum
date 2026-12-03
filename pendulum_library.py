@@ -8,6 +8,8 @@ from matplotlib.animation import FuncAnimation
 from pypalettes import load_cmap
 from pathlib import Path
 from realsimquake import load_real_quake, simulate_earthquake
+import realsimquake
+from functools import lru_cache
 
 # Taylor approximation for sin and cos
 def trig(theta, order=None):
@@ -69,35 +71,19 @@ def trig(theta, order=None):
 
 # ------------------- Pivot Acceleration -------------------
 
-
-from functools import lru_cache
-
 @lru_cache(maxsize=16)
-def earthquake_data(real_earthquake, earthquake_specific, pga_g=0.3, seed=0):
-    if real_earthquake:
-        EQ_t, EQ_a = load_real_quake(earthquake_specific)
-    else:
-        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
-
-    return np.asarray(EQ_t), np.asarray(EQ_a)
-
-
-def earthquake(t, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
-    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific, pga_g, seed)
-
-    t = np.asarray(t, dtype=float)
-    ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
-
-    return ax, np.zeros_like(t, dtype=float)
-
-
 def other_acceleration(t):
     t = np.asarray(t)
     return -t, np.zeros_like(t, dtype=float)
 
 
 def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
-    return earthquake(t, real_earthquake, earthquake_specific, pga_g, seed) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
+    """
+    If USE_EARTHQUAKE, alternative accelerations are ignored.
+    If USE_EARTHQUAKE is True, either a specific earthquake acceleration file is selected
+    or a modeled acceleration is created.
+    """
+    return realsimquake.earthquake(t, real_earthquake, earthquake_specific, pga_g, seed) if USE_EARTHQUAKE else other_acceleration(t) if USE_OTHER_ACCELERATION else (0, 0)
 
 
 def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
@@ -129,6 +115,7 @@ def length_defined(lengths, a_cm, b_cm, index, pendulum_number):
         return distance_to_cm
     elif index > pendulum_number:
         return 0
+
 
 def angle_defined(angles, a_cm, b_cm, index, pendulum_number):
     if index < pendulum_number:
@@ -179,7 +166,8 @@ def dd_theta_matrix(masses, I_cm, lengths, a_cm, b_cm, thetas, order):
 
     return matrix
 
-def d_theta_2_matrix(masses, lengths, a_cm, b_cm, thetas, order):
+
+def d_theta_matrix(masses, lengths, a_cm, b_cm, thetas, order):
     N = len(masses)
     matrix = np.zeros((N, N))
 
@@ -212,6 +200,7 @@ def d_theta_2_matrix(masses, lengths, a_cm, b_cm, thetas, order):
 
     return matrix
 
+
 def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_earthquake=False, use_other_acceleration = False, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     N = len(masses)
     vector = np.zeros(N)
@@ -239,15 +228,28 @@ def theta_matrix(masses, lengths, a_cm, b_cm, thetas, order, t, g = 9.81, use_ea
 
     return vector
 
-def applied_torques(N, t, theta, omega):
-    return np.zeros(N)
+def applied_torques(link_count, t, theta, theta_dots, USE_DAMPING, DAMPING):
+    """
+    Applied torque separate from gravity
+    """
+    # Rayleigh Dissipation
+    if USE_DAMPING:
+        rayleigh_dissipation =  - DAMPING * theta_dots
+    else:
+        rayleigh_dissipation = np.zeros_like(theta_dots, dtype=float)
+    # Extra torque
+    extra_torque = 0.0
+
+    return rayleigh_dissipation + extra_torque
 
 # ------------------- Equations of Motion -------------------
 
-def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
+def motion(t, state, link_count, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER, G, USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         real_earthquake, earthquake_specific,
         USE_DAMPING, DAMPING, pga_g=0.3, seed=0):
+
+    # Initial state conditions
     thetas = state[0::2]
     theta_dots = state[1::2]
 
@@ -256,12 +258,12 @@ def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         thetas, ORDER
     )
 
-    B = d_theta_2_matrix(
+    B = d_theta_matrix(
         masses, lengths, a_cm, b_cm,
         thetas, ORDER
     )
 
-    gravity = theta_matrix(
+    C = theta_matrix(
         masses, lengths, a_cm, b_cm,
         thetas, ORDER, t, g=G,
         use_earthquake=USE_EARTHQUAKE,
@@ -270,14 +272,11 @@ def motion(t, state, masses, I_cm, lengths, a_cm, b_cm,
         pga_g=pga_g, seed=seed
     )
 
-    F = applied_torques(len(masses), t, thetas, theta_dots).copy()
-
-    if USE_DAMPING:
-        F -= DAMPING * theta_dots
+    F = applied_torques(link_count, t, thetas, theta_dots, USE_DAMPING, DAMPING)
 
     theta_ddot = np.linalg.solve(
         A,
-        F - B @ (theta_dots**2) - gravity
+        F - B @ (theta_dots**2) - C
     )
 
     derivative = np.empty_like(state)
@@ -328,7 +327,7 @@ def relative_energy(state, masses, I_cm, lengths, a_cm, b_cm, G):
     return T, V, T + V
 
 
-def power_balance(t, state, masses, lengths, a_cm, b_cm,
+def power_balance(link_count, t, state, masses, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING,
         real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     thetas = state[0::2]
@@ -364,25 +363,19 @@ def power_balance(t, state, masses, lengths, a_cm, b_cm,
             float(ax) * vx + float(ay) * vy
         )
 
-    P_damping = (
-        -DAMPING * np.dot(theta_dots, theta_dots)
-        if USE_DAMPING else 0.0
-    )
+    P_torque = applied_torques(link_count, t, thetas, theta_dots, USE_DAMPING, DAMPING) @ theta_dots
 
-    P_torque = applied_torques(len(masses), t, thetas, theta_dots) @ theta_dots
-
-    return P_pivot + P_damping + P_torque
+    return P_pivot + P_torque
 
 
 def simulation_metrics( # same as solve but without plotting
-    sol, masses, I_cm, lengths, a_cm, b_cm,
+    link_count, sol, masses, I_cm, lengths, a_cm, b_cm,
     G, USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     USE_DAMPING, DAMPING, motion_args,
     real_earthquake=True, earthquake_specific=None,
-    pga_g=0.3, seed=0
+    pga_g=0.3, seed=0, plotting=True
 ):
-    N = len(masses)
-
+    
     theta = sol.y[0::2]
     omega = sol.y[1::2]
 
@@ -403,7 +396,7 @@ def simulation_metrics( # same as solve but without plotting
     # Contribution from all preceding links
     horizontal_acceleration = np.zeros(len(sol.t))
 
-    for i in range(N - 1):
+    for i in range(link_count - 1):
         horizontal_acceleration += lengths[i] * (
             angular_acceleration[i] * np.cos(theta[i])
             - omega[i]**2 * np.sin(theta[i])
@@ -446,6 +439,7 @@ def simulation_metrics( # same as solve but without plotting
 
     power = np.array([
         power_balance(
+            link_count,
             sol.t[i],
             sol.y[:, i],
             masses, lengths, a_cm, b_cm,
@@ -474,7 +468,7 @@ def simulation_metrics( # same as solve but without plotting
     return max_horizontal_acceleration, max_resid_error
 
 def solve(
-    sol,
+    link_count, sol,
     masses, I_cm, lengths, a_cm, b_cm,
     G, ORDER,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION, real_earthquake, earthquake_specific,
@@ -532,7 +526,7 @@ def solve(
     ])
     
     power = np.array([
-        power_balance(sol.t[f], sol.y[:, f], masses, lengths, a_cm, b_cm,
+        power_balance(link_count, sol.t[f], sol.y[:, f], masses, lengths, a_cm, b_cm,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION, USE_DAMPING, DAMPING, real_earthquake, earthquake_specific, pga_g, seed)
         for f in range(frames)
     ])

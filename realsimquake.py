@@ -1,4 +1,5 @@
 import numpy as np
+from pathlib import Path
 
 def spectrum(w_g, w, z, S_o, w_l=1.0, z_l=0.7):
     kt = ((w_g**4 + 4 * z**2 * w_g**2 * w**2) / ((w_g**2 - w**2)**2 + 4 * z**2 * w_g**2 * w**2)) * S_o
@@ -50,4 +51,21 @@ def load_real_quake(file):
         vals = vals + ln.split() 
     real_a = np.array([float(x) for x in vals])*9.81
     return t, real_a
-           
+
+
+def earthquake_data(real_earthquake, earthquake_specific, pga_g=0.3, seed=0):
+    if real_earthquake:
+        EQ_t, EQ_a = load_real_quake(earthquake_specific)
+    else:
+        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
+
+    return np.asarray(EQ_t), np.asarray(EQ_a)
+
+
+def earthquake(t, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
+    EQ_t, EQ_a = earthquake_data(real_earthquake, earthquake_specific, pga_g, seed)
+
+    t = np.asarray(t, dtype=float)
+    ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
+
+    return ax, np.zeros_like(t, dtype=float)

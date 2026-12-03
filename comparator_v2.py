@@ -14,16 +14,13 @@ from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
 links_num = [2,3,4,5,6]
 masses = [.25, .5, 1, 2, 4, 8, 16]
 lengths = [.25, .5, 1, 2, 4, 8, 16]
-a_cms = [-.6, -.4, -.2, 0, .2, .4, .6]
-b_cms = [0, .2, .4, .6, .8, 1]
-damping_values = [0, .2, .4, .6, .8, 1]
 
 max_workers = 9
 
 output_folder = Path("pendulum_output")
 output_folder.mkdir(parents=True, exist_ok=True)
 
-csv_path = Path("output1.csv")
+csv_path = Path("output2.csv")
 failed_path = Path("failed_trials1.csv")
 
 base_command = [
@@ -36,7 +33,8 @@ base_command = [
     "run_phase_space=False",
     "save_images=False",
     "results_only=True",
-    "physical=True",
+    "physical=False",
+    "vertical=True",
     "end=20",
 ]
 
@@ -44,21 +42,18 @@ headers = [
     "links",
     "mass",
     "length",
-    "a_cm",
-    "b_cm",
-    "damping",
     "max_horizontal_acceleration",
     "max_resid_error"
 ]
 
-parameter_headers = headers[:6]
+parameter_headers = headers[:3]
 
 
 # ------------------- Simulation -------------------
 
 def run_simulation(trial):
     index, params = trial
-    link, mass, length, a_cm, b_cm, damping = params
+    link, mass, lengths = params
 
     # Temporary directory is created only when a worker starts.
     trial_folder = Path(tempfile.mkdtemp(
@@ -71,10 +66,7 @@ def run_simulation(trial):
             f"output={trial_folder}",
             f"links={link}",
             f"masses={mass}",
-            f"lengths={length}",
-            f"a_cm={a_cm}",
-            f"b_cm={b_cm}",
-            f"damping={damping}",
+            f"lengths={lengths/link}",
         ]
 
         env = os.environ.copy()
@@ -100,10 +92,7 @@ def run_simulation(trial):
         row = [
             link,
             mass,
-            length,
-            a_cm,
-            b_cm,
-            damping,
+            lengths/link,
             float(result["max_horizontal_acceleration"]),
             float(result["max_resid_error"])
         ]
@@ -130,9 +119,6 @@ def main():
         links_num,
         masses,
         lengths,
-        a_cms,
-        b_cms,
-        damping_values
     ))
 
     total = len(combinations)

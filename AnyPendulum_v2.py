@@ -34,7 +34,7 @@ DEFAULTS = {
     "links": (4, "Number of pendulum links"),
     "masses": ([1.0], "Mass of each link"),
     "lengths": ([1.0], "Length of each link"),
-    "moment_inertia_factor": ([1/12], "Moment of inertial factor (multiply by mass * length**2 to get actual moment)"),
+    "moment_inertia_factor": ([0.08333], "Moment of inertial factor (multiply by mass * length**2 to get actual moment)"),
     "vertical": (False, "Initialize each link with its center of mass vertically below its pivot"),
     "physical": (False, "Whether to use physical pendulum model"),
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
@@ -142,7 +142,7 @@ def validate_settings(settings):
     settings["thetas"] = np.radians(settings["thetas"])  
 
     # Ensure that mass, moment of inertia, and length are both non-negative
-    if np.any(settings["masses"] <= 0) or np.any(settings["lengths"] <= 0) or np.any(settings["I_cm"] < 0):
+    if np.any(settings["masses"] <= 0) or np.any(settings["lengths"] <= 0) or np.any(np.array(settings["moment_inertia_factor"]).astype(float) <= 0):
         raise ValueError("Invalid masses, lengths, or inertias.")
 
     # Establish trig approximation for simulation; none == no approximation
@@ -164,8 +164,8 @@ def validate_settings(settings):
                 stop(f"unknown integration method {method}. must be in this list: {METHODS}")
 
     # Ensure earthquake and damping parameters are within acceptible ranges
-    if np.any(settings["pga"] <= 0) or np.any(settings["damping"] <= 0):
-        raise ValueError("Invalid pga or damping factor.")
+    if np.any(settings["pga"] < 0) or np.any(settings["damping"] < 0):
+        raise ValueError("PGA and damping cannot be negative.")
 
     if settings["start"] >= settings["end"]:
         stop("Start time must be less than end time.")
@@ -183,6 +183,7 @@ if settings["pivot"] == "earthquake" and settings["earthquake"] == "real":
         stop("Earthquake file does not exist.")
 
 #--------- Get configuration -------------------
+
 N = settings["links"]
 
 masses = settings["masses"]
@@ -250,7 +251,7 @@ y0 = np.column_stack((
 
 # Inputs to solve_ivp for motion as a tuple
 motion_args = (
-    masses, I_cm, lengths, a_cm, b_cm,
+    N, masses, I_cm, lengths, a_cm, b_cm,
     initial_thetas, ORDER, G,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
@@ -324,7 +325,7 @@ for method, solution in solutions.items():
     if RESULTS_ONLY:
         max_horizontal_acceleration, max_resid_error = (
             pendulum.simulation_metrics(
-                solution,
+                N, solution,
                 masses, I_cm, lengths, a_cm, b_cm,
                 G,
                 USE_EARTHQUAKE,
@@ -374,7 +375,7 @@ for method, solution in solutions.items():
         continue
 
     fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration, max_resid_error = pendulum.solve(
-        solution, masses, I_cm, lengths, a_cm, b_cm,
+        N, solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         REAL_EARTHQUAKE, earthquake_specific,
