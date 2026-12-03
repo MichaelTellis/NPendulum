@@ -327,16 +327,12 @@ for method, solution in solutions.items():
             pendulum.simulation_metrics(
                 N, solution,
                 masses, I_cm, lengths, a_cm, b_cm,
-                G,
-                USE_EARTHQUAKE,
-                USE_OTHER_ACCELERATION,
-                USE_DAMPING,
-                DAMPING,
-                motion_args,
-                REAL_EARTHQUAKE,
-                earthquake_specific,
-                PGA,
-                SEED
+                G, None,
+                USE_EARTHQUAKE, USE_OTHER_ACCELERATION, REAL_EARTHQUAKE, earthquake_specific,
+                USE_DAMPING, DAMPING,
+                FOLLOW_PIVOT, TRACE_PATH, PHASE,
+                FRAMERATE, GIF_FRAMERATE, PLAY_BACK, RESULTS_ONLY,
+                errors, motion_args, PGA, SEED
             )
         )
 
@@ -374,14 +370,14 @@ for method, solution in solutions.items():
 
         continue
 
-    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration, max_resid_error = pendulum.solve(
+    fig, fig_angles, fig_energy, fig_x, fig_angular_x, animation, fig_phase, animation_phase, fig_combined, combined_animation, max_bottom_angular_acceleration, max_resid_error = pendulum.simulation_metrics(
         N, solution, masses, I_cm, lengths, a_cm, b_cm,
         G, ORDER,
         USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
         REAL_EARTHQUAKE, earthquake_specific,
         USE_DAMPING, DAMPING,
         FOLLOW_PIVOT, TRACE_PATH, PHASE,
-        FRAMERATE, GIF_FRAMERATE, PLAY_BACK,
+        FRAMERATE, GIF_FRAMERATE, PLAY_BACK, RESULTS_ONLY,
         errors, motion_args, PGA, SEED
     )
 
