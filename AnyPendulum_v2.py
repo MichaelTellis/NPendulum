@@ -16,7 +16,9 @@ import time
 import numpy as np
 from scipy.integrate import solve_ivp, cumulative_trapezoid
 import matplotlib
+import matplotlib.pyplot as plt
 
+import pendulum_library as pendulum
 from pathlib import Path
 import sys
 import warnings
@@ -33,7 +35,7 @@ DEFAULTS = {
     "masses": ([1.0], "Mass of each link"),
     "lengths": ([1.0], "Length of each link"),
     "moment_inertia_factor": ([1/12], "Moment of inertial factor (multiply by mass * length**2 to get actual moment)"),
-    "vertical": (True, "Initialize each link with its center of mass vertically below its pivot"),
+    "vertical": (False, "Initialize each link with its center of mass vertically below its pivot"),
     "physical": (False, "Whether to use physical pendulum model"),
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
     "b_cm": ([0.5], "with physical=true: downward offset of center of mass"),
@@ -119,6 +121,7 @@ def convert(name, text, default):
     
 # ------------------- Validation -------------------
 def validate_settings(settings):
+    # Check that the number of links in the pendulum is at least 1
     N = settings["links"]
     if N < 1:
         stop("Number of links must be at least 1.")
@@ -131,7 +134,14 @@ def validate_settings(settings):
         elif len(arr) != N:
             stop(f"Length of '{arr_name}' must be equal to number of links ({N}).")
         settings[arr_name] = np.array(arr, dtype=float)
+
     settings["thetas"] = np.radians(settings["thetas"])  # Conv degree to rads
+
+    # Ensure that mass, moment of inertia, and length are both non-negative
+    if np.any(settings["masses"] <= 0) or np.any(settings["lengths"] <= 0) or np.any(settings["I_cm"] < 0):
+        raise ValueError("Invalid masses, lengths, or inertias.")
+
+    # Establish trig approximation for simulation; none == no approximation
     if settings["order"] == "none":
         settings["order"] = None
     elif settings["order"].isdigit() and int(settings["order"]) >=1:
@@ -225,48 +235,44 @@ RTOL, ATOL = settings["rtol"], settings["atol"]
 PLOT_SHOW = settings["plot_show"]
 if not PLOT_SHOW:
     matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import pendulum_library as pendulum
-
-#---------------------more validation-------------------
-
-for arr in (
-    masses, lengths, a_cm, b_cm,
-    I_cm, initial_thetas, initial_omegas
-):
-    if np.shape(arr) != (N,):
-        raise ValueError("All per-link arrays must have length N.")
-
-if np.any(masses <= 0) or np.any(lengths <= 0) or np.any(I_cm < 0):
-    raise ValueError("Invalid masses, lengths, or inertias.")
 
 # ------------------- Numerical Integration -------------------
-
+# Times for which solve_ivp data is saved
 t = np.linspace(START, END, int(RUNTIME*FRAMERATE))
 
+# Initial state of the pendulum
 y0 = np.column_stack((
     initial_thetas,
     initial_omegas
 )).ravel()
 
-
-solutions = {}
-solver_runtimes = {}
-
+# Inputs to solve_ivp for motion as a tuple
 motion_args = (
     masses, I_cm, lengths, a_cm, b_cm,
     initial_thetas, ORDER, G,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
     USE_DAMPING, DAMPING,
-    PGA, SEED)
+    PGA, SEED
+)
+
+solutions = {}
+solver_runtimes = {}
 
 for m in settings["methods"]:
     start_time = time.perf_counter()
     solutions[m] = solve_ivp(
-        pendulum.motion, (START, END), y0, t_eval=t,
-        method=m, rtol=RTOL, atol=ATOL, args=motion_args
+        pendulum.motion,    # Function for solving motion
+        (START, END),       # Time range for solving motion
+        y0,                 # Initial state conditions
+        t_eval=t,           # Times for which solve_ivp data is saved
+        method=m,           # solve_ivp integration method
+        rtol=RTOL,          # relative tolerance for each time step
+        atol=ATOL,          # total tolerance for all time steps combined
+        args=motion_args    # input arguments for pendulum.motion
     )
+
+    # Get change in time for solver for runtime evaluation
     solver_runtimes[m] = time.perf_counter() - start_time
 
 # ------------------- High-Accuracy Reference -------------------
@@ -285,7 +291,6 @@ if RUN_ALL:
 
 angular_errors = []
 function_evaluations = []
-
 errors = []
 
 for method, solution in solutions.items():
