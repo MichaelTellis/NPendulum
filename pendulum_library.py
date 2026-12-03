@@ -1,14 +1,11 @@
 import math
-import time
 import numpy as np
 from scipy.integrate import solve_ivp, cumulative_trapezoid
-import matplotlib
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from pypalettes import load_cmap
 from pathlib import Path
 from realsimquake import load_real_quake, simulate_earthquake
-import realsimquake
 from functools import lru_cache
 
 # Taylor approximation for sin and cos
@@ -117,6 +114,7 @@ def acceleration(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, real_earthquake = Tr
 
     else:
         return (0.0, 0.0)
+
 
 def pivot_trajectory(USE_EARTHQUAKE, USE_OTHER_ACCELERATION, t, x0=0.0, y0=0.0, vx0=0.0, vy0=0.0, real_earthquake = True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
     t = np.asarray(t, dtype=float)
