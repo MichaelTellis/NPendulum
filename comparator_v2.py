@@ -11,16 +11,19 @@ from concurrent.futures import ProcessPoolExecutor, wait, FIRST_COMPLETED
 
 # ------------------- Parameters -------------------
 
-links_num = [2,3,4,5,6]
-masses = [.25, .5, 1, 2, 4, 8, 16]
-lengths = [.25, .5, 1, 2, 4, 8, 16]
+links_num = [1, 2, 3, 4, 5, 6]
+masses = [.25, 1, 4, 16, 48]
+lengths = [.25, 1, 4, 16, 48]
+pgas = [.1, .3, .5, .7]
+seeds = [0, 1, 2, 3, 4]
+dampings = [0, .2, .4, .6]
 
 max_workers = 9
 
 output_folder = Path("pendulum_output")
 output_folder.mkdir(parents=True, exist_ok=True)
 
-csv_path = Path("output2.csv")
+csv_path = Path("output1.csv")
 failed_path = Path("failed_trials1.csv")
 
 base_command = [
@@ -33,8 +36,7 @@ base_command = [
     "run_phase_space=False",
     "save_images=False",
     "results_only=True",
-    "physical=False",
-    "vertical=True",
+    "physical=True",
     "end=20",
 ]
 
@@ -42,18 +44,21 @@ headers = [
     "links",
     "mass",
     "length",
+    "pga",
+    "seed",
+    "damping",
     "max_horizontal_acceleration",
     "max_resid_error"
 ]
 
-parameter_headers = headers[:3]
+parameter_headers = headers[:6]
 
 
 # ------------------- Simulation -------------------
 
 def run_simulation(trial):
     index, params = trial
-    link, mass, lengths = params
+    link, mass, length, pga, seed, damping = params
 
     # Temporary directory is created only when a worker starts.
     trial_folder = Path(tempfile.mkdtemp(
@@ -66,7 +71,10 @@ def run_simulation(trial):
             f"output={trial_folder}",
             f"links={link}",
             f"masses={mass}",
-            f"lengths={lengths/link}",
+            f"lengths={length}",
+            f"pga={pga}",
+            f"seed={seed}",
+            f"damping={damping}",
         ]
 
         env = os.environ.copy()
@@ -92,7 +100,10 @@ def run_simulation(trial):
         row = [
             link,
             mass,
-            lengths/link,
+            length,
+            pga,
+            seed,
+            damping,
             float(result["max_horizontal_acceleration"]),
             float(result["max_resid_error"])
         ]
@@ -119,6 +130,9 @@ def main():
         links_num,
         masses,
         lengths,
+        pgas,
+        seeds,
+        dampings
     ))
 
     total = len(combinations)

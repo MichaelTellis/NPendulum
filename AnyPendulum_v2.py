@@ -14,6 +14,7 @@ import math
 import csv
 import time
 import numpy as np
+import pandas as pd
 from scipy.integrate import solve_ivp, cumulative_trapezoid
 import matplotlib
 import matplotlib.pyplot as plt
@@ -289,6 +290,7 @@ if RUN_ALL:
     if not reference.success:
         raise RuntimeError(f"Reference integration failed: {reference.message}")
     theta_reference = reference.y[0::2]
+
 
 # ------------------- Creating Plots -------------------
 

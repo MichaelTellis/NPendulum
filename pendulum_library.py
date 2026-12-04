@@ -69,6 +69,17 @@ def trig(theta, order=None):
 # ------------------- Pivot Acceleration -------------------
 
 @lru_cache(maxsize=16)
+def _load_earthquake_data(real_earthquake, earthquake_specific, pga_g, seed):
+    """Cached loader. Arguments must be hashable (no arrays), which is why the
+    cache lives on this function and not on the Earthquake class."""
+    if real_earthquake:
+        EQ_t, EQ_a = load_real_quake(earthquake_specific)
+    else:
+        EQ_t, EQ_a = simulate_earthquake(pga_g=pga_g, seed=seed)
+
+    return np.asarray(EQ_t), np.asarray(EQ_a)
+
+
 class Earthquake:
     def __init__(self, t=None, real_earthquake=True, earthquake_specific: Path = None, pga_g=0.3, seed=0):
         self.t = t
@@ -79,16 +90,13 @@ class Earthquake:
 
 
     def earthquake_data(self):
-        if self.real_earthquake:
-            EQ_t, EQ_a = load_real_quake(self.earthquake_specific)
-        else:
-            EQ_t, EQ_a = simulate_earthquake(pga_g=self.pga_g, seed=self.seed)
-
-        return np.asarray(EQ_t), np.asarray(EQ_a)
+        return _load_earthquake_data(
+            self.real_earthquake, self.earthquake_specific, self.pga_g, self.seed
+        )
 
 
     def earthquake(self):
-        EQ_t, EQ_a = Earthquake(self).earthquake_data()
+        EQ_t, EQ_a = self.earthquake_data()
 
         t = np.asarray(self.t, dtype=float)
         ax = np.interp(t, EQ_t, EQ_a, left=0.0, right=0.0)
@@ -943,7 +951,6 @@ def simulation_metrics( # same as solve but without plotting
             max_resid_error
         )
     return max_horizontal_acceleration, max_resid_error
-
 
 def solver_accuracy(methods, angular_errors, errors, solver_runtimes, function_evaluations, OUTPUT_FOLDER):
     cmap = load_cmap("Sunset", keep_first_n=len(methods))

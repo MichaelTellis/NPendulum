@@ -45,7 +45,7 @@ DEFAULTS = {
     "earthquake": ("real", "Earthquake type: real or fake"),
     "earthquake_data_folder": ("Earthquake Acceleration Data", "Earthquake data folder path"),
     "earthquake_specific": ("RSN31_PARKF_C08050.AT2", "Earthquake file path"),
-    "damping": (0.3, "Damping coefficient (0 for no damping)"),
+    "damping": (0, "Damping coefficient (0 for no damping)"),
     "order": ("none", "none = exact sol. Specifies order of taylor approx"),
     "g": (9.81, "Gravitational acceleration"),
     #time
@@ -167,6 +167,7 @@ if settings["pivot"] == "earthquake" and settings["earthquake"] == "real":
         stop("Earthquake file does not exist.")
 
 print_settings(settings)
+
 #--------- Get configuration -------------------
 N = settings["links"]
 
@@ -244,7 +245,7 @@ solutions = {}
 solver_runtimes = {}
 
 motion_args = (
-    masses, I_cm, lengths, a_cm, b_cm,
+    len(masses), masses, I_cm, lengths, a_cm, b_cm,
     initial_thetas, ORDER, G,
     USE_EARTHQUAKE, USE_OTHER_ACCELERATION,
     REAL_EARTHQUAKE, earthquake_specific,
@@ -309,7 +310,7 @@ def test_method(subject):
     
         energy_components = np.array([
             pendulum.relative_energy(
-                states[:, i],
+                states[:, i], len(masses),
                 masses, I_cm, lengths, a_cm, b_cm, G
             )
             for i in range(len(t))
@@ -319,23 +320,38 @@ def test_method(subject):
         V = energy_components[:, 1]
         E = energy_components[:, 2]
     
-    
-        relative_error = (E - E[0]) / abs(E[0])
-    
-        # Calculate error statistics
-        max_error = np.max(np.abs(relative_error))
-        rms_error = np.sqrt(np.mean(relative_error**2))
+        still_potentials = [masses*np.cumsum(lengths)]
+        #This list, the potential energies of the bobs when hung straight down,
+        #is used to scale energy error; the denominator of energy error
+        #is somewhat arbitrarily initial energy minus this static potential
+        
+        if not np.isfinite(E[0]) or np.abs(E[0] - (G*np.sum(still_potentials))) <= 1e-10:
+            raise ValueError("Energy scale is zero or invalid.")
+        relative_error = np.abs((E - E[0]) / (E[0] - (G*np.sum(still_potentials))))
+        # Exclude non-finite values
+        valid_errors = relative_error[np.isfinite(relative_error)]
+        
+        max_error_99 = np.percentile(np.abs(valid_errors), 99)
+        #error excluding the 1% outliers
+        rms_error = np.sqrt(np.mean(valid_errors**2))
+        #root mean squared of all valid errors
+        mean_error = np.mean(relative_error)
+        #mean of all valid errors
         final_error = relative_error[-1]
-    
+        #A single value, energy error at the end of the runtime
+        energy_drift = np.polyfit(t, relative_error, 1)[0]
+        #slope of the relative error over time line of best fit
     
         results.append({
             "Tolerance": tolerance,
-            "Max Error": max_error,
+            "99th Percentile Absolute Energy Error": max_error_99,
             "RMS Error": rms_error,
+            "Mean Error": mean_error,
             "Final Error": final_error,
+            "Energy Drift (1/s)": energy_drift,
             "Function Evaluations": sol.nfev,
             "Execution Time (s)": elapsed_time
-        })
+            })
     
         energy_results.append({
             "Tolerance": tolerance,
@@ -350,14 +366,19 @@ def test_method(subject):
     
     plt.figure(figsize=(10, 5))
     
+    
     for tolerance, error in zip(
         [r["Tolerance"] for r in results],
         error_results
     ):
-        plt.plot(t, error, label=f"rtol={tolerance:.0e}")
+        plt.plot(
+            t,
+            np.where(np.abs(error) < 1e-3, error, np.nan),
+            label=f"rtol={tolerance:.0e}"
+        )
     
     plt.xlabel("Time (s)")
-    plt.ylabel("Relative energy error")
+    plt.ylabel("Relative Energy Error")
     plt.title("Energy conservation for different tolerances")
     plt.legend()
     plt.grid()
@@ -388,7 +409,7 @@ def test_method(subject):
     
     plt.loglog(
         df["Tolerance"],
-        df["Max Error"],
+        df["99th Percentile Absolute Energy Error"],
         "o-"
     )
     
@@ -406,7 +427,7 @@ def test_method(subject):
     
     plt.loglog(
         df["Function Evaluations"],
-        df["Max Error"],
+        df["99th Percentile Absolute Energy Error"],
         "o-"
     )
     
@@ -521,4 +542,4 @@ if SAVE_IMAGES:
     #plt.show()
 #plt.close('all')
 
-test_method(METHODS[5])#works for any method obviously
+test_method(METHODS[1])#works for any method obviously
