@@ -27,6 +27,7 @@ from pprint import pprint
 
 
 METHODS = ["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
+TOLS = [1e-4, 1e-6, 1e-8, 1e-10, 1e-12] #adjustable: 1e-10 and 1e-12 omitted for speed
 
 # ------------------- Configuration -------------------
 #default config
@@ -280,113 +281,13 @@ motion_args = (
         #raise RuntimeError(f"Reference integration failed: {reference.message}")
     #theta_reference = reference.y[0::2]
 
-
-def test_method(subject):
-
-    t = np.linspace(START, END, 1000)#review 100, this is fairly arbitrary
-
-    print(f"\nTesting solver: {subject}")
-    print("Using rtol=1e-10 and atol=1e-12")
-
-    start_time = time.perf_counter()
-
-    sol = solve_ivp(
-        pendulum.motion,
-        (START, END),
-        y0,
-        t_eval=t,
-        method=subject,
-        rtol=1e-10,
-        atol=1e-12,
-        args=motion_args
-    )
-
-    elapsed_time = time.perf_counter() - start_time
-
-    # Check whether solver was successful
-    if not sol.success:
-        print(f"Solver failed: {sol.message}")
-        return None
-
-    states = sol.y
-
-    # Calculate energy components
-    energy_components = np.array([
-        pendulum.relative_energy(
-            states[:, i], len(masses),
-            masses, I_cm, lengths, a_cm, b_cm, G
-        )
-        for i in range(len(t))
-    ])
-
-    T = energy_components[:, 0]
-    V = energy_components[:, 1]
-    E = energy_components[:, 2]
-
-
-    still_potentials = [masses*np.cumsum(lengths)]
-    
-    if not np.isfinite(E[0]) or np.abs(E[0] - (G*np.sum(still_potentials))) <= 1e-10:
-        raise ValueError("Energy scale is zero or invalid.")
-    relative_error = np.abs((E - E[0]) / (E[0] - (G*np.sum(still_potentials))))
-    # Exclude non-finite values
-    valid_errors = relative_error[np.isfinite(relative_error)]
-
-    if len(valid_errors) == 0:
-        raise ValueError("No finite energy errors were calculated.")
-
-    # Error statistics
-    percentile_99 = np.percentile(
-        np.abs(valid_errors), 99
-    )
-
-    rms_error = np.sqrt(
-        np.mean(valid_errors**2)
-    )
-
-    median_error = np.median(
-        np.abs(valid_errors)
-    )
-
-    mean_error = np.mean(relative_error)
-    final_error = relative_error[-1]
-
-    energy_drift = np.polyfit(
-        sol.t, relative_error, 1
-    )[0]
-
-    results = {
-        "Method": subject,
-        "99th Percentile Absolute Energy Error": percentile_99,
-        "RMS Error": rms_error,
-        "Median Absolute Error": median_error,
-        "Mean Error": mean_error,
-        "Final Error": final_error,
-        "Energy Drift (1/s)": energy_drift,
-        "Function Evaluations": sol.nfev,
-        "Execution Time (s)": elapsed_time
-    }
-
-    energy_results = {
-        "Kinetic": T,
-        "Potential": V,
-        "Total": E
-    }
-
-    return {
-        "results": results,
-        "energy": energy_results,
-        "errors": relative_error,
-        "time": sol.t
-    }
-
 all_results = {}
 
 for method in settings["methods"]:
 
     print(f"\nStarting simulation: {method}", flush=True)
 
-    result = test_method(method)
+    result = pendulum.test_method(method, START, END, TOLS, y0, motion_args, masses, I_cm, lengths, a_cm, b_cm, G)
 
     if result is not None:
         all_results[method] = result

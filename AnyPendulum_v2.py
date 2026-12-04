@@ -7,7 +7,7 @@ Type settings as name=value to change the default settings. Seperate using space
 Lists use commas with no spaces.
 
 For example, to simulate a 2-link pendulum with starting angle of 90 degrees for the first link and 0 degrees for the second link, using the DOP853 solver, run:
-    python AnyPendulum_v2.py links=2 thetas=90,0 methods=DOP853
+    python AnyPendulum_v2.py links=2 thetas=90,0 methods=DOP853 IVP_test_quick=True
 Run  python AnyPendulum_v2.py help  to see every setting.
 '''
 import math
@@ -18,6 +18,7 @@ import pandas as pd
 from scipy.integrate import solve_ivp, cumulative_trapezoid
 import matplotlib
 import matplotlib.pyplot as plt
+import argparse
 
 import pendulum_library as pendulum
 from pathlib import Path
@@ -27,6 +28,7 @@ from pprint import pprint
 
 
 METHODS = ["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
+TOLS = [1e-4, 1e-6, 1e-8, 1e-10, 1e-12] #adjustable: 1e-10 and 1e-12 omitted for speed
 
 # ------------------- Configuration -------------------
 #default config
@@ -61,6 +63,8 @@ DEFAULTS = {
     "methods": (["DOP853"], "solvers to run: all or any in " + ",".join(METHODS)),
     "rtol": (1e-10, "Relative tolerance for solvers"),
     "atol": (1e-12, "Absolute tolerance for solvers"),
+    "IVP_test": (False, "Evaluate each  IVP method"),
+    "IVP_test_quick": (False, "Evaluate all IVP methods together"),
     #output
     "output": ("pendulum_output", "Output folder"),
     "results_only": (False, "Calculate metrics without generating plots or animations"),
@@ -235,6 +239,8 @@ OUTPUT_FOLDER = Path(settings["output"])
 
 G = settings["g"]
 RTOL, ATOL = settings["rtol"], settings["atol"]
+IVP_TEST = settings ["IVP_test"]
+IVP_TEST_QUICK = settings ["IVP_test_quick"]
 
 PLOT_SHOW = settings["plot_show"]
 if not PLOT_SHOW:
@@ -461,3 +467,140 @@ if SAVE_IMAGES:
 if PLOT_SHOW:
     plt.show()
 plt.close('all')
+
+if IVP_TEST:
+    print("IVP testing begun.")
+    pendulum.test_method(
+        METHODS[1],
+        START,
+        END,
+        TOLS,
+        y0,
+        motion_args,
+        masses,
+        I_cm,
+        lengths,
+        a_cm,
+        b_cm,
+        G,
+    )  # Works for any method obviously
+
+if IVP_TEST_QUICK:
+    all_results = {}
+
+    for method in settings["methods"]:
+
+        print(f"\nStarting simulation: {method}", flush=True)
+
+        result = pendulum.test_method(method, START, END, TOLS, y0, motion_args, masses, I_cm, lengths, a_cm, b_cm, G)
+
+        if result is not None:
+            all_results[method] = result
+
+        print(f"Finished simulation: {method}", flush=True)
+
+
+    if not all_results:
+        raise RuntimeError("No integration methods completed successfully.")
+
+    comparison_df = pd.DataFrame([
+        data["results"]
+        for data in all_results.values()
+    ])
+
+    # ------------------- Energy Error vs Time -------------------
+
+    plt.figure(figsize=(12, 6))
+
+    for method, data in all_results.items():
+        plt.plot(
+            data["time"],
+            data["errors"],
+            label=method
+        )
+
+    plt.xlabel("Time (s)")
+    plt.ylabel("Relative Energy Error")
+    plt.title(f"Energy Conservation Comparison (rtol={RTOL:.0e})")
+    plt.yscale("symlog", linthresh=1e-14)
+    plt.legend()
+    plt.grid()
+    plt.tight_layout()
+
+
+    # ------------------- Total Energy -------------------
+
+    plt.figure(figsize=(12, 6))
+
+    for method, data in all_results.items():
+        plt.plot(
+            data["time"],
+            data["energy"]["Total"],
+            label=method
+        )
+
+    plt.xlabel("Time (s)")
+    plt.ylabel("Total Energy (J)")
+    plt.title("Total Energy Comparison")
+    plt.legend()
+    plt.grid()
+    plt.tight_layout()
+
+
+    # ------------------- Computational Cost vs Accuracy -------------------
+
+    error_column = "99th Percentile Absolute Energy Error"
+
+    plt.figure(figsize=(10, 6))
+
+    plt.scatter(
+        comparison_df["Function Evaluations"],
+        comparison_df[error_column]
+    )
+
+    for _, row in comparison_df.iterrows():
+        plt.annotate(
+            row["Method"],
+            (row["Function Evaluations"], row[error_column]),
+            xytext=(5, 5),
+            textcoords="offset points"
+        )
+
+    plt.xlabel("Number of Function Evaluations")
+    plt.ylabel("99th Percentile Absolute Energy Error")
+    plt.title("Computational Cost vs Energy Accuracy")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both")
+    plt.tight_layout()
+
+
+    # ------------------- Runtime vs Accuracy -------------------
+
+    plt.figure(figsize=(10, 6))
+
+    plt.scatter(
+        comparison_df["Execution Time (s)"],
+        comparison_df[error_column]
+    )
+
+    for _, row in comparison_df.iterrows():
+        plt.annotate(
+            row["Method"],
+            (row["Execution Time (s)"], row[error_column]),
+            xytext=(5, 5),
+            textcoords="offset points"
+        )
+
+    plt.xlabel("Execution Time (s)")
+    plt.ylabel("99th Percentile Absolute Energy Error")
+    plt.title("Execution Time vs Energy Accuracy")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both")
+    plt.tight_layout()
+
+    plt.show()
+
+    print("\nINTEGRATION METHOD COMPARISON")
+    print(comparison_df.to_string(index=False))

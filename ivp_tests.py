@@ -16,7 +16,8 @@ import numpy as np
 from scipy.integrate import solve_ivp, cumulative_trapezoid
 import matplotlib
 import matplotlib.pyplot as plt
-
+import argparse
+import pandas as pd
 
 from pathlib import Path
 import sys
@@ -56,6 +57,8 @@ DEFAULTS = {
     "methods": (["DOP853"], "solvers to run: all or any in " + ",".join(METHODS)),
     "rtol": (1e-10, "Relative tolerance for solvers"),
     "atol": (1e-12, "Absolute tolerance for solvers"),
+    "IVP_test": (False, "Evaluate each IVP method"),
+    "IVP_test_quick": (False, "Evaluate all IVP methods together"),
     #output
     "output": ("pendulum_output", "Output folder"),
     "save_images": (False, "Whether to save images and GIFs"),
@@ -212,6 +215,9 @@ OUTPUT_FOLDER = Path(settings["output"])
 
 G = settings["g"]
 RTOL, ATOL = settings["rtol"], settings["atol"]
+IVP_TEST = settings ["IVP_test"]
+IVP_TEST_QUICK = settings ["IVP_test_quick"]
+
 
 PLOT_SHOW = settings["plot_show"]
 if not PLOT_SHOW:
@@ -271,182 +277,6 @@ motion_args = (
     #if not reference.success:
         #raise RuntimeError(f"Reference integration failed: {reference.message}")
     #theta_reference = reference.y[0::2]
-
-
-
-import pandas as pd
-from scipy.integrate import solve_ivp
-
-def test_method(subject):
-    
-    print(f"\nTesting solver: {subject}")
-    t = np.linspace(START, END, 1000)#1000 is completely arbitrary; we should change this
-
-    results = []
-    energy_results = []
-    error_results = []
-
-
-
-    for tolerance in TOLS:
-        print(f"\nTesting rtol: {tolerance} and atol: {tolerance*1e-2}")
-        start_time = time.perf_counter()
-        sol = solve_ivp(
-            pendulum.motion,
-            (START, END),
-            y0,
-            t_eval=t,
-            method=subject,
-            rtol=tolerance,
-            atol=tolerance * 1e-2,
-            args=motion_args
-            )
-        elapsed_time = time.perf_counter() - start_time
-        if not sol.success:
-            print(f"Solver failed at tolerance {tolerance}: {sol.message}")
-            continue
-
-        states = sol.y
-    
-        energy_components = np.array([
-            pendulum.relative_energy(
-                states[:, i], len(masses),
-                masses, I_cm, lengths, a_cm, b_cm, G
-            )
-            for i in range(len(t))
-        ])
-    
-        T = energy_components[:, 0]
-        V = energy_components[:, 1]
-        E = energy_components[:, 2]
-    
-        still_potentials = [masses*np.cumsum(lengths)]
-        #This list, the potential energies of the bobs when hung straight down,
-        #is used to scale energy error; the denominator of energy error
-        #is somewhat arbitrarily initial energy minus this static potential
-        
-        if not np.isfinite(E[0]) or np.abs(E[0] - (G*np.sum(still_potentials))) <= 1e-10:
-            raise ValueError("Energy scale is zero or invalid.")
-        relative_error = np.abs((E - E[0]) / (E[0] - (G*np.sum(still_potentials))))
-        # Exclude non-finite values
-        valid_errors = relative_error[np.isfinite(relative_error)]
-        
-        max_error_99 = np.percentile(np.abs(valid_errors), 99)
-        #error excluding the 1% outliers
-        rms_error = np.sqrt(np.mean(valid_errors**2))
-        #root mean squared of all valid errors
-        mean_error = np.mean(relative_error)
-        #mean of all valid errors
-        final_error = relative_error[-1]
-        #A single value, energy error at the end of the runtime
-        energy_drift = np.polyfit(t, relative_error, 1)[0]
-        #slope of the relative error over time line of best fit
-    
-        results.append({
-            "Tolerance": tolerance,
-            "99th Percentile Absolute Energy Error": max_error_99,
-            "RMS Error": rms_error,
-            "Mean Error": mean_error,
-            "Final Error": final_error,
-            "Energy Drift (1/s)": energy_drift,
-            "Function Evaluations": sol.nfev,
-            "Execution Time (s)": elapsed_time
-            })
-    
-        energy_results.append({
-            "Tolerance": tolerance,
-            "Kinetic": T,
-            "Potential": V,
-            "Total": E
-        })
-    
-        error_results.append(relative_error)
-    
-    
-    
-    plt.figure(figsize=(10, 5))
-    
-    
-    for tolerance, error in zip(
-        [r["Tolerance"] for r in results],
-        error_results
-    ):
-        plt.plot(
-            t,
-            np.where(np.abs(error) < 1e-3, error, np.nan),
-            label=f"rtol={tolerance:.0e}"
-        )
-    
-    plt.xlabel("Time (s)")
-    plt.ylabel("Relative Energy Error")
-    plt.title("Energy conservation for different tolerances")
-    plt.legend()
-    plt.grid()
-    plt.yscale("symlog", linthresh=1e-14)
-    plt.tight_layout()
-    
-    
-    
-    best = energy_results[-1]
-    
-    plt.figure(figsize=(10, 5))
-    
-    plt.plot(t, best["Kinetic"], label="Kinetic energy")
-    plt.plot(t, best["Potential"], label="Potential energy")
-    plt.plot(t, best["Total"], label="Total energy", linewidth=2)
-    
-    plt.xlabel("Time (s)")
-    plt.ylabel("Energy (J)")
-    plt.title(f"Energy components (rtol={best['Tolerance']:.0e})")
-    plt.legend()
-    plt.grid()
-    plt.tight_layout()
-    
-    
-    df = pd.DataFrame(results)
-    
-    plt.figure(figsize=(8, 5))
-    
-    plt.loglog(
-        df["Tolerance"],
-        df["99th Percentile Absolute Energy Error"],
-        "o-"
-    )
-    
-    plt.xlabel("Relative tolerance (rtol)")
-    plt.ylabel("Maximum relative energy error")
-    plt.title("Energy error vs tolerance: "+ subject)
-    plt.gca().invert_xaxis()
-    plt.grid(True, which="both")
-    plt.tight_layout()
-    
-    
-    
-    
-    plt.figure(figsize=(8, 5))
-    
-    plt.loglog(
-        df["Function Evaluations"],
-        df["99th Percentile Absolute Energy Error"],
-        "o-"
-    )
-    
-    plt.xlabel("Number of function evaluations")
-    plt.ylabel("Maximum relative energy error")
-    plt.title("Computational cost vs energy accuracy: "+subject)
-    plt.grid(True, which="both")
-    plt.tight_layout()
-    plt.show()
-    
-    
-    
-    print("\nENERGY CONSERVATION RESULTS")
-    print(df.to_string(index=False))
-    
-    import json
-
-    with open("results", "w") as f:
-        json.dump(results, f, indent=4)
 
 # ------------------- Creating Plots -------------------
 
@@ -542,4 +372,139 @@ if SAVE_IMAGES:
     #plt.show()
 #plt.close('all')
 
-test_method(METHODS[1])#works for any method obviously
+if IVP_TEST:
+    print("IVP testing begun.")
+    pendulum.test_method(
+        METHODS[1],
+        START,
+        END,
+        TOLS,
+        y0,
+        motion_args,
+        masses,
+        I_cm,
+        lengths,
+        a_cm,
+        b_cm,
+        G,
+    )  # Works for any method obviously
+
+if IVP_TEST_QUICK:
+    all_results = {}
+
+    for method in settings["methods"]:
+
+        print(f"\nStarting simulation: {method}", flush=True)
+
+        result = pendulum.test_method(method, START, END, TOLS, y0, motion_args, masses, I_cm, lengths, a_cm, b_cm, G)
+
+        if result is not None:
+            all_results[method] = result
+
+        print(f"Finished simulation: {method}", flush=True)
+
+
+    if not all_results:
+        raise RuntimeError("No integration methods completed successfully.")
+
+    comparison_df = pd.DataFrame([
+        data["results"]
+        for data in all_results.values()
+    ])
+
+    # ------------------- Energy Error vs Time -------------------
+
+    plt.figure(figsize=(12, 6))
+
+    for method, data in all_results.items():
+        plt.plot(
+            data["time"],
+            data["errors"],
+            label=method
+        )
+
+    plt.xlabel("Time (s)")
+    plt.ylabel("Relative Energy Error")
+    plt.title(f"Energy Conservation Comparison (rtol={RTOL:.0e})")
+    plt.yscale("symlog", linthresh=1e-14)
+    plt.legend()
+    plt.grid()
+    plt.tight_layout()
+
+
+    # ------------------- Total Energy -------------------
+
+    plt.figure(figsize=(12, 6))
+
+    for method, data in all_results.items():
+        plt.plot(
+            data["time"],
+            data["energy"]["Total"],
+            label=method
+        )
+
+    plt.xlabel("Time (s)")
+    plt.ylabel("Total Energy (J)")
+    plt.title("Total Energy Comparison")
+    plt.legend()
+    plt.grid()
+    plt.tight_layout()
+
+
+    # ------------------- Computational Cost vs Accuracy -------------------
+
+    error_column = "99th Percentile Absolute Energy Error"
+
+    plt.figure(figsize=(10, 6))
+
+    plt.scatter(
+        comparison_df["Function Evaluations"],
+        comparison_df[error_column]
+    )
+
+    for _, row in comparison_df.iterrows():
+        plt.annotate(
+            row["Method"],
+            (row["Function Evaluations"], row[error_column]),
+            xytext=(5, 5),
+            textcoords="offset points"
+        )
+
+    plt.xlabel("Number of Function Evaluations")
+    plt.ylabel("99th Percentile Absolute Energy Error")
+    plt.title("Computational Cost vs Energy Accuracy")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both")
+    plt.tight_layout()
+
+
+    # ------------------- Runtime vs Accuracy -------------------
+
+    plt.figure(figsize=(10, 6))
+
+    plt.scatter(
+        comparison_df["Execution Time (s)"],
+        comparison_df[error_column]
+    )
+
+    for _, row in comparison_df.iterrows():
+        plt.annotate(
+            row["Method"],
+            (row["Execution Time (s)"], row[error_column]),
+            xytext=(5, 5),
+            textcoords="offset points"
+        )
+
+    plt.xlabel("Execution Time (s)")
+    plt.ylabel("99th Percentile Absolute Energy Error")
+    plt.title("Execution Time vs Energy Accuracy")
+    plt.yscale("log")
+    plt.xscale("log")
+    plt.grid(True, which="both")
+    plt.tight_layout()
+
+    plt.show()
+
+    print("\nINTEGRATION METHOD COMPARISON")
+    print(comparison_df.to_string(index=False))
