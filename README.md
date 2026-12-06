@@ -171,8 +171,64 @@ Expected output (pendulum and phase space):
 ![Example 5: simple pendulum with damping 0.3](GIFs_for_readme/damping_simple_combined_pendulum_phase.gif)
 
 ### Comparator Examples
-#### Example 1
-To compare the effect of 
+To compare the effect of different parameters on the overall pendulum behavior, this code iterates over parameters selected. Running in the terminal prompts the entering of varied parameters for testing.
+To run in command line:
+```
+python3 Comparator_v2.py
+```
+```
+Enter values of links to test (press Enter to skip)
+Values separated by commas (no spaces)
+Link count? 1,3,5
+
+Enter values of masses to test (press Enter to skip)
+Values separated by commas (no spaces)
+Mass (kg)? .3,15,7
+
+Enter values of lengths to test (press Enter to skip)
+Values separated by commas (no spaces)
+Pendulum length (m)? .1,.7,3
+
+Enter values of moment_inertia_factors to test (press Enter to skip)
+Values separated by commas (no spaces)
+Moment of Inertia Factor? .125
+
+Enter values of a_cm to test (press Enter to skip)
+Values separated by commas (no spaces)
+Horizontal COM shift (m)? 0
+
+Enter values of b_cm to test (press Enter to skip)
+Values separated by commas (no spaces)
+Vertical COM shift (m)? 0
+
+Enter values of thetas to test (press Enter to skip)
+Values separated by commas (no spaces)
+Initial Angles (degrees)? 90
+
+Enter values of omegas to test (press Enter to skip)
+Values separated by commas (no spaces)
+Initial Angular Velocity (degrees/second)? 0
+
+Enter values of pga to test (press Enter to skip)
+Values separated by commas (no spaces)
+PGA (x gravity)? .3,.5,.7
+
+Enter values of seed to test (press Enter to skip)
+Values separated by commas (no spaces)
+Seed for solving? 1,2,3,4
+
+Enter values of damping to test (press Enter to skip)
+Values separated by commas (no spaces)
+Damping factor? .3,.6
+
+Selected parameters: {'links': [1, 3, 5], 'masses': [0.3, 7.0, 15.0], 'lengths': [0.1, 0.7, 3.0], 'moment_inertia_factors': [0.125], 'a_cm': [0.0], 'b_cm': [0.0], 'thetas': [90.0], 'omegas': [0.0], 'pga': [0.3, 0.5, 0.7], 'seed': [1, 2, 3, 4], 'damping': [0.3, 0.6]}
+
+Total simulations: 648
+Already completed: 0
+Remaining to run:  648
+Parallel workers:  9
+```
+
 ## License
 This project is licensed under the MIT License - see the LICENSE file for details.
 
