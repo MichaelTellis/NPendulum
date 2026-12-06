@@ -626,9 +626,9 @@ def simulation_metrics( # same as solve but without plotting
             ax_phase.grid(True)
 
             ax_phase.set(
-                xlabel='Angle',
+                xlabel='Angle (rad)',
                 xlim=(1.2*theta.min(), 1.2*theta.max()),
-                ylabel='Angular Velocity (m/s)',
+                ylabel='Angular Velocity (rad/s)',
                 ylim=(1.2*omega.min(), 1.2*omega.max()),
                 title='Phase Space for Pendulum'
             )
@@ -663,10 +663,12 @@ def simulation_metrics( # same as solve but without plotting
             )
 
             fig_phase._animation = animation_phase
-            plt.show()
 
         # ------------------- Animation -------------------
-        
+
+        # Simple pendulums are point masses, so every moment of inertia is zero
+        pendulum_type = "Simple" if np.all(np.asarray(I_cm) == 0) else "Physical"
+
         fig, ax = plt.subplots(figsize=(8, 8))
         ax.set_facecolor("#ffffff")                  # Inner plot background
         ax.set_aspect("equal", adjustable="box")
@@ -675,7 +677,7 @@ def simulation_metrics( # same as solve but without plotting
         ax.set(
             xlabel="x (m)",
             ylabel="y (m)",
-            title="Physical Multi-Link Pendulum"
+            title=f"{pendulum_type} Multi-Link Pendulum"
         )
         
         margin = 1.3 * (
@@ -798,7 +800,7 @@ def simulation_metrics( # same as solve but without plotting
             ax_pendulum_combined.set(
                 xlabel="x (m)",
                 ylabel="y (m)",
-                title="Multi-Link Pendulum"
+                title=f"{pendulum_type} Multi-Link Pendulum"
             )
 
             ax_pendulum_combined.set_aspect("equal")
