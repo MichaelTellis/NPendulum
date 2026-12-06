@@ -99,6 +99,7 @@ For running the pendulum algorithm, there are a variety of manipulable variables
 - **gif**: a boolean defining whether to save GIFs, ignored if save_images="False"
 - **gif_framerate**: an integer characterising the number of calculations saved and turned into images per simulated second for the GIF
 - **run_phase_space**: a boolean defining whether to determine the phase space of the pendulum, displayed via GIF
+- **wrap_angles**: a boolean defining whether to wrap the phase space angles to the range -π to π (default true). Only changes the plot when a link rotates past ±π; set to false to plot the total angle, including full rotations
 - **playback**: a float describing the playback speed for GIFs
 - **plot_show**: a boolean defining whether to show plots and animations
 
@@ -114,19 +115,23 @@ For running the pendulum algorithm, there are a variety of manipulable variables
 Simple Pendulums: A 4 link simple pendulum system starting at rest lying 90 degrees from the vertical each with a length 1m and mass 1kg.
 To run in command line:
 ```
-python3 AnyPendulum_v2.py links=4 thetas=90.0 lengths=1 masses=1 damping=0.0 save_images=true gif=true end=20
+python3 AnyPendulum_v2.py links=4 thetas=90.0 lengths=1 masses=1 damping=0.0 save_images=true gif=true end=20 wrap_angles=true
 ```
+
+The outer links flip all the way over in this example, so the phase space wraps each angle to the range -π to π (`wrap_angles=true`): a trail that leaves one side of the plot continues from the other. Set `wrap_angles=false` to plot the total angle instead, which keeps counting up or down with each rotation.
 
 Expected output (pendulum and phase space):
 
-![Example 1: simple pendulum, no damping](GIFs_for_readme/default_simple_pend_combined_pendulum_phase.gif)
+![Example 1: simple pendulum, no damping](GIFs_for_readme/default_simple_combined_pendulum_phase.gif)
 
 #### Example 2
 Physical Pendulums, links of irregular extended bodies: A 4 link physical pendulum system starting at rest lying 90 degrees from the vertical each with a length 1m and mass 1kg. Instead, the center of mass of each body is located 0.4 m to the side (a_cm=0.4) and 0.5 m down (b_cm=0.5) from its own origin of the body's frame (located at the above pivot).
 To run in command line:
 ```
-python3 AnyPendulum_v2.py physical=true links=4 thetas=90.0 lengths=1 masses=1 damping=0.0 save_images=true gif=true end=20
+python3 AnyPendulum_v2.py physical=true links=4 thetas=90.0 lengths=1 masses=1 damping=0.0 save_images=true gif=true end=20 wrap_angles=true
 ```
+
+As in Example 1, the phase space angles are wrapped to -π to π.
 
 Expected output (pendulum and phase space):
 

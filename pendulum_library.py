@@ -420,7 +420,7 @@ def simulation_metrics( # same as solve but without plotting
     USE_DAMPING, DAMPING,
     FOLLOW_PIVOT, TRACE_PATH, PHASE,
     FRAMERATE, GIF_FRAMERATE, PLAY_BACK, RESULTS_ONLY,
-    errors, motion_args = None, pga_g=0.3, seed=0
+    errors, motion_args = None, pga_g=0.3, seed=0, wrap_angles=True
 ):
 
     # ------------------- Pivot and Link Positions -------------------
@@ -620,14 +620,23 @@ def simulation_metrics( # same as solve but without plotting
         # ------------------ Phase Space ------------------
 
         if PHASE:
+            
             fig_phase, ax_phase = plt.subplots(figsize=(8, 8))
+            if wrap_angles:
+                theta = (np.mod(theta+np.pi,2*np.pi)-np.pi) #Wraps angles to [-pi,pi]
+                wrap_times = np.abs(np.diff(theta, axis=1)) > np.pi #find wrap times
+                theta_trail = theta.copy()
+                theta_trail[:,1:][wrap_times] = np.nan #set theta trail to nan if there is a wrap
+            else:
+                theta_trail = theta.copy()
+                ax_phase.set_aspect(.25)
+            
 
-            ax_phase.set_aspect(.25)
             ax_phase.grid(True)
 
             ax_phase.set(
                 xlabel='Angle (rad)',
-                xlim=(1.2*theta.min(), 1.2*theta.max()),
+                xlim=((1.2*theta.min(), 1.2*theta.max()) if not wrap_angles else (-np.pi, np.pi)),
                 ylabel='Angular Velocity (rad/s)',
                 ylim=(1.2*omega.min(), 1.2*omega.max()),
                 title='Phase Space for Pendulum'
@@ -638,7 +647,7 @@ def simulation_metrics( # same as solve but without plotting
                 phase_paths[k]  = ax_phase.plot([], [], alpha=0.5, label=f'Pendulum {k+1}')[0]
                 phase_points[k] = ax_phase.plot([], [], marker='o', markerfacecolor='r', color='k')[0]
             
-            ax_phase.legend(loc='upper center',
+            ax_phase.legend(loc='upper right',
                 bbox_to_anchor=(0.5, -0.15),
                 ncol=3,
                 fontsize='x-small'
@@ -646,7 +655,7 @@ def simulation_metrics( # same as solve but without plotting
 
             def update_phase(f):
                 for k, line in enumerate(phase_paths):
-                    line.set_data(theta[k, :f], omega[k, :f])
+                    line.set_data(theta_trail[k, :f], omega[k, :f])
                 for k, line in enumerate(phase_points):
                     line.set_data([theta[k, f]], [omega[k, f]])
 
@@ -834,7 +843,7 @@ def simulation_metrics( # same as solve but without plotting
                 # Phase space
                 for k in range(link_count):
                     combined_phase_paths[k].set_data(
-                        theta[k, :f+1], omega[k, :f+1]
+                        theta_trail[k, :f+1], omega[k, :f+1]
                     )
                     combined_phase_points[k].set_data(
                         [theta[k, f]], [omega[k, f]]

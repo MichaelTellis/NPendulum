@@ -74,7 +74,8 @@ DEFAULTS = {
     "run_phase_space": (True, "Whether to determine the phase space of the pendulum."),
     "playback": (0.5, "Playback speed for GIFs"),
     "follow_pivot": (True, "Whether to follow the pivot point in the animation"),
-    "plot_show": (True, "Whether to show plots and animations")
+    "plot_show": (True, "Whether to show plots and animations"),
+    "wrap_angles": (True, "Whether to wrap angles to [-pi, pi] for plotting")
 }
 TRUE_VALUES = {"true", "1", "yes"}
 FALSE_VALUES = {"false", "0", "no"}
@@ -226,6 +227,7 @@ SEED = settings["seed"]
 FOLLOW_PIVOT = settings["follow_pivot"]
 TRACE_PATH = settings["trace_path"]
 PHASE = settings["run_phase_space"]
+WRAP_ANGLES = settings["wrap_angles"]
 GIF_FRAMERATE = settings["gif_framerate"]
 SAVE_IMAGES = settings["save_images"]
 SAVE_GIF = settings["gif"] and SAVE_IMAGES
@@ -339,7 +341,7 @@ for method, solution in solutions.items():
                 USE_DAMPING, DAMPING,
                 FOLLOW_PIVOT, TRACE_PATH, PHASE,
                 FRAMERATE, GIF_FRAMERATE, PLAY_BACK, RESULTS_ONLY,
-                errors, motion_args, PGA, SEED
+                errors, motion_args, PGA, SEED, wrap_angles=WRAP_ANGLES
             )
         )
 
@@ -385,7 +387,7 @@ for method, solution in solutions.items():
         USE_DAMPING, DAMPING,
         FOLLOW_PIVOT, TRACE_PATH, PHASE,
         FRAMERATE, GIF_FRAMERATE, PLAY_BACK, RESULTS_ONLY,
-        errors, motion_args, PGA, SEED
+        errors, motion_args, PGA, SEED, wrap_angles=WRAP_ANGLES
     )
 
     with open(OUTPUT_FOLDER / "results.csv", "w", newline="") as f:
