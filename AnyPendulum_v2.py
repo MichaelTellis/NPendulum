@@ -23,7 +23,6 @@ import argparse
 import pendulum_library as pendulum
 from pathlib import Path
 import sys
-import warnings
 from pprint import pprint
 
 
