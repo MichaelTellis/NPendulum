@@ -1,4 +1,4 @@
-**Note:** The maintained version of this project can be found [here](https://github.com/nolan-mccracken/Pendulums-and-Earthquakes)
+# **Note:** The maintained version of this project can be found [here](https://github.com/nolan-mccracken/Pendulums-and-Earthquakes)
 
 # Pendulums & Earthquakes
 
