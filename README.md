@@ -107,8 +107,8 @@ For running the pendulum algorithm, there are a variety of manipulable variables
 - **order**: an integer describing the order of the Taylor Approximation for the simulation ("none" for no approximation)
 - **earthquake_data_folder**: a string defining the path for the acceleration files for historical events, providing the earthquake_specific files defining the pivot acceleration when pivot="earthquake" and earthquake="real"
 - **earthquake_specific**: a string defining the path for the acceleration file for a historical events, important when pivot="earthquake" and earthquake="real"
-- **IVP_test**: Replaces the equation solver/animator with a test of a certain integration method with the same initial conditions. This function iterates over tolerances and creates graphs that show various metrics of energy error and computational cost.
-- **IVP_test_quick**: Replaces the equation solver/animator with a test of all integration methods with the same initial conditions. This function generates graphs that compares computational cost and energy error, over time and with comparison to one another.
+- **IVP_test_quick**: Replaces the equation solver/animator with a test of a certain integration method with the same initial conditions. This function iterates over tolerances and creates graphs that show various metrics of energy error and computational cost.
+- **IVP_test**: Replaces the equation solver/animator with a test of all integration methods with the same initial conditions. This function generates graphs that compares computational cost and energy error, over time and with comparison to one another.
 
 ### AnyPendulum_v2 Examples
 #### Example 1

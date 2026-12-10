@@ -26,7 +26,7 @@ import sys
 from pprint import pprint
 
 
-METHODS = ["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
+all_methods = ["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]
 TOLS = [1e-4, 1e-6, 1e-8, 1e-10, 1e-12] #adjustable: 1e-10 and 1e-12 omitted for speed
 
 # ------------------- Configuration -------------------
@@ -59,7 +59,7 @@ DEFAULTS = {
     "end": (60.0, "End time (s)"),
     "framerate": (60, "calculations per simulated second, this is how many points per step are saved"),
     #integration
-    "methods": (["DOP853"], "solvers to run: all or any in " + ",".join(METHODS)),
+    "methods": (["DOP853"], "solvers to run: all or any in " + ",".join(all_methods)),
     "rtol": (1e-10, "Relative tolerance for solvers"),
     "atol": (1e-12, "Absolute tolerance for solvers"),
     "IVP_test": (False, "Evaluate each  IVP method"),
@@ -162,11 +162,11 @@ def validate_settings(settings):
     if settings["pivot"] not in ("none", "other", "earthquake"):
         stop(f"Pivot type must be 'none', 'other', or 'earthquake'.")
     if settings["methods"] == ["all"]:
-        settings["methods"] = METHODS
+        settings["methods"] = all_methods
     else:
         for method in settings["methods"]:
-            if method not in METHODS:
-                stop(f"unknown integration method {method}. must be in this list: {METHODS}")
+            if method not in all_methods:
+                stop(f"unknown integration method {method}. must be in this list: {all_methods}")
 
     # Ensure earthquake and damping parameters are within acceptible ranges
     if np.any(settings["pga"] < 0) or np.any(settings["damping"] < 0):
@@ -231,6 +231,7 @@ WRAP_ANGLES = settings["wrap_angles"]
 GIF_FRAMERATE = settings["gif_framerate"]
 SAVE_IMAGES = settings["save_images"]
 SAVE_GIF = settings["gif"] and SAVE_IMAGES
+METHOD = settings["methods"]
 RUN_ALL = len(settings["methods"])>1 # runs all integration techniques
 RESULTS_ONLY = settings["results_only"]
 
@@ -469,10 +470,10 @@ if PLOT_SHOW:
     plt.show()
 plt.close('all')
 
-if IVP_TEST:
+if IVP_TEST_QUICK:
     print("IVP testing begun.")
     pendulum.test_method(
-        METHODS[1],
+        settings['methods'][0],
         START,
         END,
         TOLS,
@@ -486,10 +487,10 @@ if IVP_TEST:
         G,
     )  # Works for any method obviously
 
-if IVP_TEST_QUICK:
+if IVP_TEST:
     all_results = {}
 
-    for method in settings["methods"]:
+    for method in all_methods:
 
         print(f"\nStarting simulation: {method}", flush=True)
 

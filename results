@@ -1,52 +1,52 @@
 [
     {
         "Tolerance": 0.0001,
-        "99th Percentile Absolute Energy Error": 0.001434222630957497,
-        "RMS Error": 0.0008086553794718827,
-        "Mean Error": 0.0006286997350523185,
-        "Final Error": 0.0013330205816393583,
-        "Energy Drift (1/s)": 0.0008359797467961004,
-        "Function Evaluations": 3104,
-        "Execution Time (s)": 0.11310533300274983
+        "99th Percentile Absolute Energy Error": 0.00015634105283613285,
+        "RMS Error": 7.265153471895556e-05,
+        "Mean Error": 5.7450399781734505e-05,
+        "Final Error": 0.00016279924835801545,
+        "Energy Drift (1/s)": 1.4283381015287127e-06,
+        "Function Evaluations": 15638,
+        "Execution Time (s)": 5.949775791959837
     },
     {
         "Tolerance": 1e-06,
-        "99th Percentile Absolute Energy Error": 0.0014325252549776794,
-        "RMS Error": 0.0008076705162400037,
-        "Mean Error": 0.0006279736490299965,
-        "Final Error": 0.0013307880790512621,
-        "Energy Drift (1/s)": 0.0008348781232172728,
-        "Function Evaluations": 17735,
-        "Execution Time (s)": 0.6096917090035276
+        "99th Percentile Absolute Energy Error": 1.0494598524331747e-05,
+        "RMS Error": 5.368852062397349e-06,
+        "Mean Error": 4.4009023784263655e-06,
+        "Final Error": 1.047391675287384e-05,
+        "Energy Drift (1/s)": 1.654942453735592e-07,
+        "Function Evaluations": 23993,
+        "Execution Time (s)": 9.004087000037543
     },
     {
         "Tolerance": 1e-08,
-        "99th Percentile Absolute Energy Error": 0.0014324724504504644,
-        "RMS Error": 0.0008076227551317103,
-        "Mean Error": 0.0006279391694704978,
-        "Final Error": 0.0013307179444528503,
-        "Energy Drift (1/s)": 0.000834817714744855,
-        "Function Evaluations": 33221,
-        "Execution Time (s)": 1.1710356670009787
+        "99th Percentile Absolute Energy Error": 3.21337644333636e-08,
+        "RMS Error": 1.9781566808411258e-08,
+        "Mean Error": 1.5712214728663316e-08,
+        "Final Error": 3.1422382043603083e-08,
+        "Energy Drift (1/s)": 6.661336905840234e-10,
+        "Function Evaluations": 40769,
+        "Execution Time (s)": 15.24375316593796
     },
     {
         "Tolerance": 1e-10,
-        "99th Percentile Absolute Energy Error": 0.0014324750054811757,
-        "RMS Error": 0.0008076237098253229,
-        "Mean Error": 0.0006279398107141516,
-        "Final Error": 0.0013307206778988942,
-        "Energy Drift (1/s)": 0.0008348189799342673,
-        "Function Evaluations": 49607,
-        "Execution Time (s)": 1.698124791997543
+        "99th Percentile Absolute Energy Error": 4.3051491411879893e-10,
+        "RMS Error": 2.486705442577923e-10,
+        "Mean Error": 2.0255677224201042e-10,
+        "Final Error": 4.27044669752836e-10,
+        "Energy Drift (1/s)": 8.110995369704941e-12,
+        "Function Evaluations": 64286,
+        "Execution Time (s)": 23.624044957919978
     },
     {
         "Tolerance": 1e-12,
-        "99th Percentile Absolute Energy Error": 0.001432474995378225,
-        "RMS Error": 0.0008076237599045213,
-        "Mean Error": 0.0006279398365304628,
-        "Final Error": 0.0013307207152050133,
-        "Energy Drift (1/s)": 0.0008348190625204029,
-        "Function Evaluations": 66584,
-        "Execution Time (s)": 2.2619623749997118
+        "99th Percentile Absolute Energy Error": 3.732126777428832e-12,
+        "RMS Error": 1.9420444910726765e-12,
+        "Mean Error": 1.5605599047846246e-12,
+        "Final Error": 3.665897458423939e-12,
+        "Energy Drift (1/s)": 6.506540899341765e-14,
+        "Function Evaluations": 107774,
+        "Execution Time (s)": 40.48907570890151
     }
 ]

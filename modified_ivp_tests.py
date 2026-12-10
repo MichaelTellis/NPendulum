@@ -42,7 +42,7 @@ DEFAULTS = {
     "a_cm": ([0.4], "with physical=true: sideways offset of center of mass"),
     "b_cm": ([0.5], "with physical=true: downward offset of center of mass"),
     #initial conditions
-    "thetas": ([0.0], "Initial angles of each link DEGREES"),
+    "thetas": ([90], "Initial angles of each link DEGREES"),
     "omegas": ([0.0], "Initial angular velocities of each link, RAD/SEC"),
     #physics and taylor approx
     "pivot": ("none", "Pivot type: none, other (a_x = -t), or earthquake"),
