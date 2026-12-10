@@ -80,7 +80,7 @@ DEFAULTS = {
 TRUE_VALUES = {"true", "1", "yes"}
 FALSE_VALUES = {"false", "0", "no"}
 
-# AI wrote the validation functions: stop and print_help(): which are used a lot later.
+#As permitted, AI wrote the validation functions: stop and print_help(): which are used a lot later.
 def print_help():
     print(__doc__)
     print("Settings (name=default):")
