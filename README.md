@@ -1,3 +1,4 @@
+# This is the old version of this project, see https://github.com/nolan-mccracken/Pendulums-and-Earthquakes for updated Ver.
 
 # Pendulums & Earthquakes
 
